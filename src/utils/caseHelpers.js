@@ -9,6 +9,50 @@ export function isConfidentialTeam(teamName) {
 }
 
 /**
+ * Smart Case Priority (Feature #1):
+ * Analyzes selected concern categories, student urgency, and text signals
+ * to suggest Low, Medium, or High priority with a transparent explanation.
+ */
+export function computeSmartPriority(categories = [], urgency = 'Medium', description = '') {
+  const count = categories.length;
+  const hasClinicalOrCrisis = categories.some((c) => isConfidentialTeam(c));
+  const textLower = (description || '').toLowerCase();
+  const hasHighRiskKeywords =
+    /crisis|insomnia|burnout|emergency|evict|unable to pay|severe|depress|panic|anxiety|missed/.test(
+      textLower
+    );
+
+  if (
+    urgency === 'High' ||
+    count >= 3 ||
+    (count >= 2 && hasClinicalOrCrisis) ||
+    (hasClinicalOrCrisis && hasHighRiskKeywords)
+  ) {
+    const reasons = [];
+    if (count >= 3) reasons.push(`${count} interconnected departments`);
+    if (hasClinicalOrCrisis) reasons.push('wellbeing/safeguarding need');
+    if (urgency === 'High' || hasHighRiskKeywords) reasons.push('urgent impact signals');
+    return {
+      priority: 'High',
+      reason: `Suggested High Priority (${reasons.join(', ') || 'elevated urgency'}).`,
+    };
+  }
+
+  if (urgency === 'Medium' || count === 2 || hasClinicalOrCrisis) {
+    return {
+      priority: 'Medium',
+      reason: 'Suggested Medium Priority (multi-area or time-sensitive coordination).',
+    };
+  }
+
+  return {
+    priority: 'Low',
+    reason: 'Suggested Low Priority (single standard support inquiry).',
+  };
+}
+
+/**
+ * Smart Staff Assignment (Feature #2):
  * Automatically assigns the specialist working in `teamName` who currently has
  * the fewest active (non-resolved) tasks across all existing cases.
  */
@@ -18,7 +62,6 @@ export function autoAssignEmployee(teamName, cases = []) {
     { name: deptMeta?.defaultOwner || 'Support Specialist', role: 'Case Specialist' },
   ];
 
-  // Count open (non-resolved) tasks currently owned by each employee in this department
   const activeCounts = new Map(roster.map((emp) => [emp.name, 0]));
   cases.forEach((c) => {
     (c.tasks || []).forEach((task) => {
@@ -28,7 +71,6 @@ export function autoAssignEmployee(teamName, cases = []) {
     });
   });
 
-  // Pick the employee in the department with the lowest active workload
   let selected = roster[0];
   let minLoad = activeCounts.get(selected.name) ?? 0;
 
@@ -83,12 +125,27 @@ export function computeEstimatedResolution(categories, urgency, tasks = []) {
     return Math.max(max, found ? found.estimatedHours : 48);
   }, 24);
 
-  const multiplier = urgency === 'Urgent' ? 0.5 : urgency === 'High' ? 0.75 : 1;
+  const multiplier = urgency === 'High' ? 0.75 : 1;
   const adjusted = Math.max(12, Math.round(maxHours * multiplier));
 
   if (adjusted <= 24) return 'Within 24 hours';
   const days = Math.ceil(adjusted / 24);
   return `${days}–${days + 1} business days`;
+}
+
+export function computeDefaultNextUpdate(tasks = [], createdAt = new Date().toISOString()) {
+  const openTasks = tasks.filter((t) => t.status !== 'Resolved');
+  const nextTask = openTasks[0] || tasks[0];
+  const baseDate = new Date(createdAt);
+  baseDate.setDate(baseDate.getDate() + 2);
+  return {
+    expectedBy: baseDate.toISOString().slice(0, 10),
+    department: nextTask?.team || 'Support Team',
+    note: nextTask
+      ? `Initial assessment & next action update from ${nextTask.team}.`
+      : 'Case update scheduled.',
+    isDelayed: false,
+  };
 }
 
 export function getNextCaseId(cases) {
@@ -100,12 +157,6 @@ export function getNextCaseId(cases) {
   return `UC-${maxNum + 1}`;
 }
 
-/**
- * Filters timeline items so non-confidential teams never see sensitive clinical details.
- * - The originating confidential team sees full details + confidentialDetail.
- * - Student sees their own general timeline updates (session scheduled, etc.), never internal clinical notes.
- * - Other staff teams & Admin see a privacy-protected summary when an entry is confidential.
- */
 export function getVisibleTimelineEntries(timeline = [], viewerRole = 'Student') {
   return timeline.map((entry) => {
     const isSensitiveEntry =
@@ -158,11 +209,17 @@ export function formatDateTime(isoString) {
   });
 }
 
+/**
+ * Department Performance Analytics & Bottleneck Detection (Features #9, #10, #12)
+ */
 export function computeAdminMetrics(cases) {
   const totalCases = cases.length;
   const openCases = cases.filter((c) => c.overallStatus !== 'Resolved').length;
   const resolvedCases = cases.filter((c) => c.overallStatus === 'Resolved');
   const multiDeptCases = cases.filter((c) => (c.tasks?.length || 0) > 1).length;
+  const highPriorityOpen = cases.filter(
+    (c) => (c.priority || c.urgency) === 'High' && c.overallStatus !== 'Resolved'
+  ).length;
 
   let avgResolutionHours = 0;
   if (resolvedCases.length > 0) {
@@ -175,18 +232,77 @@ export function computeAdminMetrics(cases) {
     avgResolutionHours = Math.round(totalHours / resolvedCases.length);
   }
 
+  const allResponses = cases
+    .flatMap((c) => c.tasks || [])
+    .map((t) => t.firstResponseHours)
+    .filter((h) => typeof h === 'number');
+  const avgResponseHours =
+    allResponses.length > 0
+      ? Math.round(allResponses.reduce((a, b) => a + b, 0) / allResponses.length)
+      : 0;
+
   const departmentCounts = CATEGORIES.map((cat) => {
-    const matchingTasks = cases.flatMap((c) =>
-      c.tasks.filter((t) => t.team === cat.team)
+    const matchingEntries = cases.flatMap((c) =>
+      (c.tasks || [])
+        .filter((t) => t.team === cat.team)
+        .map((t) => ({ caseItem: c, task: t }))
     );
+    const total = matchingEntries.length;
+    const active = matchingEntries.filter((e) => e.task.status !== 'Resolved').length;
+    const resolved = matchingEntries.filter((e) => e.task.status === 'Resolved').length;
+    const overdueCount = matchingEntries.filter(
+      (e) => e.task.status !== 'Resolved' && e.task.escalated
+    ).length;
+
+    const respList = matchingEntries
+      .map((e) => e.task.firstResponseHours)
+      .filter((h) => typeof h === 'number');
+    const deptAvgResponse =
+      respList.length > 0
+        ? Math.round(respList.reduce((a, b) => a + b, 0) / respList.length)
+        : null;
+
+    const resolvedTimes = matchingEntries
+      .filter((e) => e.task.status === 'Resolved')
+      .map((e) => {
+        const start = new Date(e.caseItem.createdAt).getTime();
+        const end = new Date(e.task.updatedAt).getTime();
+        return Math.max(1, (end - start) / (1000 * 60 * 60));
+      });
+    const deptAvgResolution =
+      resolvedTimes.length > 0
+        ? Math.round(resolvedTimes.reduce((a, b) => a + b, 0) / resolvedTimes.length)
+        : null;
+
+    const isBottleneck = active >= 2 || overdueCount > 0;
+
     return {
       department: cat.shortName,
       fullTeam: cat.team,
-      total: matchingTasks.length,
-      active: matchingTasks.filter((t) => t.status !== 'Resolved').length,
-      resolved: matchingTasks.filter((t) => t.status === 'Resolved').length,
+      total,
+      active,
+      resolved,
+      overdueCount,
+      avgResponseHours: deptAvgResponse,
+      avgResolutionHours: deptAvgResolution,
+      isBottleneck,
     };
   });
+
+  const bottlenecks = departmentCounts.filter((d) => d.isBottleneck);
+
+  const escalatedTasks = cases.flatMap((c) =>
+    (c.tasks || [])
+      .filter((t) => t.status !== 'Resolved' && t.escalated)
+      .map((t) => ({
+        caseId: c.id,
+        studentName: c.studentName,
+        coordinator: c.coordinator,
+        team: t.team,
+        owner: t.owner,
+        reason: t.escalationReason || 'Exceeded expected SLA response window.',
+      }))
+  );
 
   const statusBreakdown = {
     Submitted: cases.filter((c) => c.overallStatus === 'Submitted').length,
@@ -195,14 +311,28 @@ export function computeAdminMetrics(cases) {
     Resolved: resolvedCases.length,
   };
 
+  const ratedCases = cases.filter((c) => c.feedback && c.feedback.rating);
+  const avgSatisfaction =
+    ratedCases.length > 0
+      ? (
+          ratedCases.reduce((sum, c) => sum + c.feedback.rating, 0) / ratedCases.length
+        ).toFixed(1)
+      : null;
+
   return {
     totalCases,
     openCases,
     resolvedCount: resolvedCases.length,
     multiDeptCases,
+    highPriorityOpen,
     totalDepartments: CATEGORIES.length,
+    avgResponseHours,
     avgResolutionHours,
     departmentCounts,
+    bottlenecks,
+    escalatedTasks,
     statusBreakdown,
+    avgSatisfaction,
+    ratedCount: ratedCases.length,
   };
 }

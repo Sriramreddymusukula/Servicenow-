@@ -1,5 +1,13 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock, CheckCircle2, ShieldAlert, UserCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  Clock,
+  ShieldAlert,
+  UserCheck,
+} from 'lucide-react';
 import { useUniConnect } from '../context/UniConnectContext';
 import { StatusBadge, UrgencyBadge } from '../components/StatusBadge';
 import { Timeline } from '../components/Timeline';
@@ -39,6 +47,10 @@ export function SupportProgressPage() {
 
   const progress = computeCaseProgress(caseItem);
   const resolvedTasks = caseItem.tasks.filter((t) => t.status === 'Resolved').length;
+  const followUps = caseItem.followUps || [];
+  const hasScheduledFollowUp = followUps.some((f) => f.status === 'Scheduled');
+  const allFollowUpsDone =
+    followUps.length > 0 && followUps.every((f) => f.status === 'Completed');
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
@@ -59,7 +71,7 @@ export function SupportProgressPage() {
                 {caseItem.id}
               </span>
               <StatusBadge status={caseItem.overallStatus} />
-              <UrgencyBadge urgency={caseItem.urgency} />
+              <UrgencyBadge urgency={caseItem.priority || caseItem.urgency} />
             </div>
             <h1 className="mt-3 font-display text-2xl font-bold text-slate-900">
               Support Progress
@@ -82,15 +94,38 @@ export function SupportProgressPage() {
           </div>
         </div>
 
-        {/* Lead Coordinator strip */}
-        {caseItem.coordinator && (
-          <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <UserCheck className="h-4 w-4 text-[#0f2942]" />
-            <span>
-              Primary Coordinator: <strong>{caseItem.coordinator}</strong>
-            </span>
-          </div>
-        )}
+        {/* Dedicated Case Coordinator + Next Expected Update */}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {caseItem.coordinator && (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+              <UserCheck className="h-4 w-4 shrink-0 text-[#0f2942]" />
+              <span>
+                Dedicated Coordinator: <strong>{caseItem.coordinator}</strong>
+                {caseItem.coordinatorTeam ? ` (${caseItem.coordinatorTeam})` : ''}
+              </span>
+            </div>
+          )}
+
+          {caseItem.nextExpectedUpdate && caseItem.overallStatus !== 'Resolved' && (
+            <div
+              className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                caseItem.nextExpectedUpdate.isDelayed
+                  ? 'border-amber-200 bg-amber-50/70 text-amber-900'
+                  : 'border-blue-200 bg-blue-50/60 text-[#0f2942]'
+              }`}
+            >
+              {caseItem.nextExpectedUpdate.isDelayed ? (
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+              ) : (
+                <Clock className="h-4 w-4 shrink-0 text-blue-700" />
+              )}
+              <span>
+                Next update from <strong>{caseItem.nextExpectedUpdate.department}</strong>{' '}
+                expected by <strong>{formatDate(caseItem.nextExpectedUpdate.expectedBy)}</strong>
+              </span>
+            </div>
+          )}
+        </div>
 
         {/* Visual Progress Bar */}
         <div className="mt-5 rounded-2xl bg-slate-50 p-4">
@@ -106,40 +141,71 @@ export function SupportProgressPage() {
               style={{ width: `${progress}%` }}
             />
           </div>
-          <div className="mt-3 grid grid-cols-4 text-[11px] font-medium text-slate-500">
-            <span>Submitted</span>
-            <span className="text-center">Assigned</span>
-            <span className="text-center">In Progress</span>
-            <span className="text-right inline-flex items-center justify-end gap-1">
-              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-              Resolved
-            </span>
-          </div>
-        </div>
 
-        {/* Department Pills with Owners */}
-        <div className="mt-5 flex flex-wrap gap-2">
-          {caseItem.tasks.map((task) => (
-            <div
-              key={task.id}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs"
-            >
-              <span className="font-semibold text-slate-800">{task.team}</span>
-              <span className="text-slate-400">({task.owner})</span>
-              <StatusBadge status={task.status} size="sm" />
-            </div>
-          ))}
+          {/* Student Progress Tracker Checklist (Feature #6) */}
+          <div className="mt-4 space-y-2 border-t border-slate-200/80 pt-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              {caseItem.id} — Support Request Checklist
+            </p>
+            <ul className="space-y-1.5 text-xs">
+              <li className="flex items-center gap-2 font-medium text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <span>Concern Submitted</span>
+              </li>
+              {caseItem.tasks.map((task) => {
+                const isDone = task.status === 'Resolved';
+                const isPending = task.status === 'In Progress' || task.status === 'Assigned';
+                return (
+                  <li key={task.id} className="flex items-center gap-2">
+                    {isDone ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    ) : isPending ? (
+                      <Clock className="h-4 w-4 text-teal-600" />
+                    ) : (
+                      <Circle className="h-4 w-4 text-slate-400" />
+                    )}
+                    <span
+                      className={
+                        isDone
+                          ? 'font-medium text-emerald-800'
+                          : 'font-medium text-slate-800'
+                      }
+                    >
+                      {task.team} — {task.status} ({task.owner})
+                    </span>
+                  </li>
+                );
+              })}
+              <li className="flex items-center gap-2 text-slate-600">
+                {allFollowUpsDone ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                ) : hasScheduledFollowUp ? (
+                  <Clock className="h-4 w-4 text-blue-600" />
+                ) : (
+                  <Circle className="h-4 w-4 text-slate-400" />
+                )}
+                <span>
+                  {allFollowUpsDone
+                    ? 'Follow-up Completed'
+                    : hasScheduledFollowUp
+                    ? 'Follow-up Scheduled'
+                    : 'Follow-up'}
+                </span>
+              </li>
+            </ul>
+          </div>
         </div>
       </section>
 
-      {/* Vertical Timeline */}
+      {/* Chronological Case History */}
       <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="mb-6">
           <h2 className="font-display text-lg font-semibold text-slate-900">
-            Cross-Department Activity Timeline
+            Case History & Activity Timeline
           </h2>
           <p className="text-xs text-slate-500">
-            Every update made by any assigned support department appears here in real time.
+            Chronological record of submissions, assignments, referrals, updates, and
+            follow-ups across all departments.
           </p>
         </div>
 

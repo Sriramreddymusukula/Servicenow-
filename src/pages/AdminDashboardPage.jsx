@@ -10,12 +10,14 @@ import {
   Legend,
 } from 'recharts';
 import {
+  AlertTriangle,
   BarChart3,
   CheckCircle2,
   Clock,
   FolderKanban,
   Lock,
-  Network,
+  ShieldAlert,
+  Star,
   X,
 } from 'lucide-react';
 import { STATUS_OPTIONS } from '../data/mockData';
@@ -47,23 +49,92 @@ export function AdminDashboardPage() {
       {/* Header */}
       <div className="border-b border-slate-200 pb-5">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2942]/10 px-3 py-1 text-xs font-semibold text-[#0f2942]">
-          University Operations Overview • {metrics.totalDepartments} Connected Departments
+          University Operations & Bottleneck Intelligence • {metrics.totalDepartments} Departments
         </span>
         <h1 className="mt-2 font-display text-2xl font-bold text-slate-900">
           Admin Dashboard
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Joined-up case metrics across all 12 university support departments,
-          resolution speed vs. the 3-week fragmented baseline, and unified oversight.
+          Monitor department performance, detect workload bottlenecks, track SLA
+          escalations, and review student satisfaction across all 12 teams.
         </p>
       </div>
 
+      {/* Bottleneck Detection & Case Escalation Alerts (Features #10 & #12) */}
+      {(metrics.bottlenecks.length > 0 || metrics.escalatedTasks.length > 0) && (
+        <section className="mt-6 grid gap-4 lg:grid-cols-2">
+          {metrics.bottlenecks.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+              <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                <span>
+                  Bottleneck Detection ({metrics.bottlenecks.length}{' '}
+                  {metrics.bottlenecks.length === 1 ? 'department' : 'departments'})
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-amber-800">
+                Departments with rising pending queues or SLA delays requiring
+                resource attention:
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {metrics.bottlenecks.map((b) => (
+                  <span
+                    key={b.fullTeam}
+                    className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900"
+                  >
+                    {b.fullTeam}: {b.active} pending
+                    {b.overdueCount > 0 ? ` (${b.overdueCount} overdue)` : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {metrics.escalatedTasks.length > 0 && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5">
+              <div className="flex items-center gap-2 text-sm font-bold text-rose-900">
+                <ShieldAlert className="h-4 w-4 text-rose-600" />
+                <span>
+                  Active Case Escalations ({metrics.escalatedTasks.length})
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-rose-800">
+                Unattended or SLA-breached tasks alerted to Coordinators & Admins:
+              </p>
+              <ul className="mt-3 space-y-1.5">
+                {metrics.escalatedTasks.map((esc, idx) => (
+                  <li
+                    key={`${esc.caseId}-${esc.team}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-[#0f2942]">
+                        {esc.caseId}
+                      </span>{' '}
+                      • <span className="font-semibold">{esc.team}</span> ({esc.owner})
+                      <p className="text-[11px] text-rose-700">{esc.reason}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setInspectCaseId(esc.caseId)}
+                      className="shrink-0 rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-50"
+                    >
+                      Inspect
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* KPI Cards */}
-      <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Total Unified Cases
+              Total Cases
             </span>
             <FolderKanban className="h-5 w-5 text-[#0f2942]" />
           </div>
@@ -71,7 +142,7 @@ export function AdminDashboardPage() {
             {metrics.totalCases}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {metrics.openCases} active • {metrics.multiDeptCases} multi-department
+            {metrics.openCases} pending • {metrics.highPriorityOpen} High Priority
           </p>
         </div>
 
@@ -95,36 +166,51 @@ export function AdminDashboardPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Avg. Resolution Time
+              Avg. Response
             </span>
-            <Clock className="h-5 w-5 text-teal-600" />
+            <Clock className="h-5 w-5 text-blue-600" />
           </div>
           <p className="mt-3 font-display text-3xl font-bold text-slate-900">
-            {metrics.avgResolutionHours > 0 ? `${metrics.avgResolutionHours}h` : '—'}
+            {metrics.avgResponseHours > 0 ? `${metrics.avgResponseHours}h` : '—'}
           </p>
-          <p className="mt-1 text-xs text-teal-700 font-medium">
-            Down from 3-week sequential wait
+          <p className="mt-1 text-xs font-medium text-teal-700">
+            vs. 3-week baseline
           </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Connected Depts
+              Avg. Resolution
             </span>
-            <Network className="h-5 w-5 text-indigo-600" />
+            <Clock className="h-5 w-5 text-teal-600" />
           </div>
           <p className="mt-3 font-display text-3xl font-bold text-slate-900">
-            {metrics.totalDepartments}
+            {metrics.avgResolutionHours > 0 ? `${metrics.avgResolutionHours}h` : '—'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {metrics.departmentCounts.reduce((sum, d) => sum + d.total, 0)} coordinated
-            tasks
+            Across {metrics.resolvedCount} resolved cases
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Satisfaction
+            </span>
+            <Star className="h-5 w-5 text-amber-500" />
+          </div>
+          <p className="mt-3 font-display text-3xl font-bold text-slate-900">
+            {metrics.avgSatisfaction ? `${metrics.avgSatisfaction}/5` : '—'}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            From {metrics.ratedCount} student{' '}
+            {metrics.ratedCount === 1 ? 'review' : 'reviews'}
           </p>
         </div>
       </section>
 
-      {/* Chart + Department Breakdown */}
+      {/* Chart + Status Breakdown */}
       <section className="mt-6 grid gap-6 lg:grid-cols-12">
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-8">
           <div className="mb-4 flex items-center justify-between">
@@ -134,7 +220,7 @@ export function AdminDashboardPage() {
                 Cases per Department (All 12 Departments)
               </h2>
             </div>
-            <span className="text-xs text-slate-500">Active vs. Resolved Tasks</span>
+            <span className="text-xs text-slate-500">Pending vs. Resolved Tasks</span>
           </div>
 
           <div className="h-80 w-full">
@@ -168,7 +254,7 @@ export function AdminDashboardPage() {
                 <Legend verticalAlign="top" wrapperStyle={{ fontSize: '12px', paddingBottom: '8px' }} />
                 <Bar
                   dataKey="active"
-                  name="Active Tasks"
+                  name="Pending Tasks"
                   fill="#0f2942"
                   radius={[5, 5, 0, 0]}
                 />
@@ -219,6 +305,69 @@ export function AdminDashboardPage() {
         </div>
       </section>
 
+      {/* Department Performance Table (Feature #9) */}
+      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="border-b border-slate-100 pb-4">
+          <h2 className="font-display text-lg font-semibold text-slate-900">
+            Department Performance Analytics (All 12 Departments)
+          </h2>
+          <p className="text-xs text-slate-500">
+            Total received, pending, resolved, response/resolution times, and
+            bottleneck alerts.
+          </p>
+        </div>
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-100 font-semibold uppercase tracking-wider text-slate-500">
+                <th className="py-2.5 pr-4">Department</th>
+                <th className="py-2.5 pr-4">Received</th>
+                <th className="py-2.5 pr-4">Pending</th>
+                <th className="py-2.5 pr-4">Resolved</th>
+                <th className="py-2.5 pr-4">Avg Response</th>
+                <th className="py-2.5 pr-4">Avg Resolution</th>
+                <th className="py-2.5">Workload Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {metrics.departmentCounts.map((dept) => (
+                <tr key={dept.fullTeam} className="hover:bg-slate-50/70">
+                  <td className="py-2.5 pr-4 font-semibold text-slate-900">
+                    {dept.fullTeam}
+                  </td>
+                  <td className="py-2.5 pr-4 text-slate-700">{dept.total}</td>
+                  <td className="py-2.5 pr-4 font-medium text-[#0f2942]">
+                    {dept.active}
+                  </td>
+                  <td className="py-2.5 pr-4 text-emerald-700">{dept.resolved}</td>
+                  <td className="py-2.5 pr-4 text-slate-600">
+                    {dept.avgResponseHours !== null ? `${dept.avgResponseHours}h` : '—'}
+                  </td>
+                  <td className="py-2.5 pr-4 text-slate-600">
+                    {dept.avgResolutionHours !== null
+                      ? `${dept.avgResolutionHours}h`
+                      : '—'}
+                  </td>
+                  <td className="py-2.5">
+                    {dept.isBottleneck ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                        <AlertTriangle className="h-3 w-3" />
+                        Workload Warning
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                        Healthy
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* All Cases Table */}
       <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -227,7 +376,7 @@ export function AdminDashboardPage() {
               All Unified Cases
             </h2>
             <p className="text-xs text-slate-500">
-              Click any case to inspect its cross-department timeline.
+              Click any case to inspect its cross-department timeline & audit status.
             </p>
           </div>
 
@@ -255,6 +404,7 @@ export function AdminDashboardPage() {
               <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <th className="py-3 pr-4">Case ID</th>
                 <th className="py-3 pr-4">Student</th>
+                <th className="py-3 pr-4">Coordinator</th>
                 <th className="py-3 pr-4">Connected Departments</th>
                 <th className="py-3 pr-4">Priority</th>
                 <th className="py-3 pr-4">Overall Status</th>
@@ -274,6 +424,9 @@ export function AdminDashboardPage() {
                     </p>
                     <p className="text-[11px] text-slate-500">{c.studentId}</p>
                   </td>
+                  <td className="py-3.5 pr-4 text-xs text-slate-700">
+                    {c.coordinator || '—'}
+                  </td>
                   <td className="py-3.5 pr-4">
                     <div className="flex flex-wrap gap-1">
                       {c.tasks.map((t) => (
@@ -287,7 +440,7 @@ export function AdminDashboardPage() {
                     </div>
                   </td>
                   <td className="py-3.5 pr-4">
-                    <UrgencyBadge urgency={c.urgency} />
+                    <UrgencyBadge urgency={c.priority || c.urgency} />
                   </td>
                   <td className="py-3.5 pr-4">
                     <StatusBadge status={c.overallStatus} size="sm" />
@@ -326,12 +479,16 @@ export function AdminDashboardPage() {
                     {inspectedCase.id}
                   </span>
                   <StatusBadge status={inspectedCase.overallStatus} size="sm" />
+                  <UrgencyBadge
+                    urgency={inspectedCase.priority || inspectedCase.urgency}
+                  />
                 </div>
                 <h3 className="mt-2 font-display text-lg font-bold text-slate-900">
                   {inspectedCase.studentName} ({inspectedCase.studentId})
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {inspectedCase.studentProgram}
+                  {inspectedCase.studentProgram} • Coordinator:{' '}
+                  {inspectedCase.coordinator}
                 </p>
               </div>
               <button
@@ -350,18 +507,33 @@ export function AdminDashboardPage() {
             </div>
 
             {inspectedCase.tasks.some((t) => isConfidentialTeam(t.team)) && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                <Lock className="h-3.5 w-3.5 text-slate-500" />
-                <span>
-                  Sensitive clinical notes from Counselling/Health/Safeguarding are
-                  redacted in Admin view to protect student privacy.
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-slate-500" />
+                  <span>
+                    Sensitive clinical notes are redacted in Admin view to protect
+                    student privacy.
+                  </span>
+                </div>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Audit events: {(inspectedCase.sensitiveAuditLog || []).length}
                 </span>
+              </div>
+            )}
+
+            {inspectedCase.feedback && (
+              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
+                <strong>Student Feedback ({inspectedCase.feedback.rating}/5):</strong>{' '}
+                Addressed: {inspectedCase.feedback.addressed}
+                {inspectedCase.feedback.comment
+                  ? ` — "${inspectedCase.feedback.comment}"`
+                  : ''}
               </div>
             )}
 
             <div className="mt-5">
               <h4 className="mb-3 font-display text-sm font-semibold text-slate-900">
-                Unified Timeline
+                Unified Case History
               </h4>
               <Timeline entries={inspectedCase.timeline} viewerRole="Admin" />
             </div>

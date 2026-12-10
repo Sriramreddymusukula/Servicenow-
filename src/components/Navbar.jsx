@@ -37,7 +37,7 @@ export function Navbar() {
     activeRole,
     switchRole,
     signOut,
-    studentNotifications,
+    activeNotifications,
     markNotificationsRead,
     resetDemoData,
   } = useUniConnect();
@@ -48,7 +48,7 @@ export function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const unreadCount = studentNotifications.filter((n) => !n.read).length;
+  const unreadCount = activeNotifications.filter((n) => !n.read).length;
 
   useEffect(() => {
     function handleOutside(e) {
@@ -63,6 +63,7 @@ export function Navbar() {
   const handleRoleChange = (newRole) => {
     switchRole(newRole);
     setMobileMenuOpen(false);
+    setNotifOpen(false);
     if (newRole === 'Student') {
       navigate(currentUser ? '/welcome' : '/signin');
     } else if (newRole === 'Admin') {
@@ -81,8 +82,14 @@ export function Navbar() {
   const handleToggleNotifs = () => {
     const nextState = !notifOpen;
     setNotifOpen(nextState);
-    if (nextState && currentUser && unreadCount > 0) {
-      markNotificationsRead(currentUser.id);
+    if (nextState && unreadCount > 0) {
+      if (activeRole === 'Student' && currentUser) {
+        markNotificationsRead(currentUser.id, 'student');
+      } else if (activeRole === 'Admin') {
+        markNotificationsRead('Admin', 'admin');
+      } else if (activeRole !== 'Student') {
+        markNotificationsRead(activeRole, 'staff');
+      }
     }
   };
 
@@ -91,6 +98,9 @@ export function Navbar() {
     { to: '/submit', label: 'Get Support' },
     { to: '/dashboard', label: 'My Cases' },
   ];
+
+  const showBellBadge =
+    activeRole === 'Student' ? Boolean(currentUser) && unreadCount > 0 : unreadCount > 0;
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
@@ -181,7 +191,7 @@ export function Navbar() {
             </select>
           </div>
 
-          {/* Notification Bell */}
+          {/* Notification Bell (Student + Staff + Admin) */}
           <div className="relative" ref={notifRef}>
             <button
               type="button"
@@ -190,7 +200,7 @@ export function Navbar() {
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
-              {currentUser && unreadCount > 0 && (
+              {showBellBadge && (
                 <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-600 px-1 text-[10px] font-bold text-white">
                   {unreadCount}
                 </span>
@@ -201,32 +211,43 @@ export function Navbar() {
               <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
                 <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Notifications
+                    {activeRole === 'Student'
+                      ? 'Student Notifications'
+                      : `${activeRole} Alerts`}
                   </span>
-                  {currentUser && (
+                  {activeRole === 'Student' && currentUser ? (
                     <span className="text-xs font-medium text-teal-700">
                       {currentUser.name}
                     </span>
+                  ) : (
+                    <span className="text-[11px] font-medium text-slate-400">
+                      {activeNotifications.length} items
+                    </span>
                   )}
                 </div>
-                {!currentUser ? (
+                {activeRole === 'Student' && !currentUser ? (
                   <p className="py-4 text-center text-xs text-slate-500">
                     Sign in as a student to see case notifications.
                   </p>
-                ) : studentNotifications.length === 0 ? (
+                ) : activeNotifications.length === 0 ? (
                   <p className="py-4 text-center text-xs text-slate-500">
-                    No notifications yet. Updates on your cases will appear here.
+                    No alerts right now. Updates will appear here.
                   </p>
                 ) : (
                   <ul className="max-h-72 space-y-2 overflow-y-auto">
-                    {studentNotifications.map((notif) => (
+                    {activeNotifications.map((notif) => (
                       <li key={notif.id}>
                         <button
                           type="button"
                           onClick={() => {
                             setNotifOpen(false);
-                            if (activeRole !== 'Student') switchRole('Student');
-                            navigate(`/progress/${notif.caseId}`);
+                            if (activeRole === 'Student') {
+                              navigate(`/progress/${notif.caseId}`);
+                            } else if (activeRole === 'Admin') {
+                              navigate('/admin');
+                            } else {
+                              navigate(`/staff?case=${notif.caseId}`);
+                            }
                           }}
                           className="w-full rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 text-left transition-colors hover:border-teal-200 hover:bg-teal-50/50"
                         >

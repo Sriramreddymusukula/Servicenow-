@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Lock,
@@ -11,7 +12,7 @@ import {
 import { CATEGORIES, CATEGORY_GROUPS, URGENCY_OPTIONS } from '../data/mockData';
 import { useUniConnect } from '../context/UniConnectContext';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
-import { autoAssignEmployee } from '../utils/caseHelpers';
+import { autoAssignEmployee, computeSmartPriority } from '../utils/caseHelpers';
 
 export function SubmitConcernPage() {
   const { currentUser, cases, submitConcern } = useUniConnect();
@@ -22,6 +23,11 @@ export function SubmitConcernPage() {
   const [urgency, setUrgency] = useState('Medium');
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  const smartPriority = useMemo(
+    () => computeSmartPriority(selectedCategories, urgency, description),
+    [selectedCategories, urgency, description]
+  );
 
   if (!currentUser) return null;
 
@@ -69,8 +75,9 @@ export function SubmitConcernPage() {
     return (
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
         <p className="mb-4 text-sm font-semibold text-[#0f2942]">
-          Creating your unified case & connecting {selectedCategories.length}{' '}
-          support {selectedCategories.length === 1 ? 'department' : 'departments'}...
+          Analyzing priority, assigning specialists & connecting{' '}
+          {selectedCategories.length}{' '}
+          {selectedCategories.length === 1 ? 'department' : 'departments'}...
         </p>
         <LoadingSkeleton rows={2} />
       </div>
@@ -100,8 +107,8 @@ export function SubmitConcernPage() {
             Submitting as{' '}
             <span className="font-semibold text-slate-800">{currentUser.name}</span>{' '}
             ({currentUser.id}). Select as many problems as you’re facing—UniConnect
-            connects every relevant office under a single Case ID so you never have to
-            visit multiple desks or repeat your story.
+            connects every relevant office under a single Case ID so you never repeat
+            your story.
           </p>
         </div>
 
@@ -232,7 +239,7 @@ export function SubmitConcernPage() {
             <label className="mb-2 block text-sm font-semibold text-slate-800">
               3. How urgent is this?
             </label>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {URGENCY_OPTIONS.map((opt) => {
                 const active = urgency === opt.value;
                 return (
@@ -261,39 +268,64 @@ export function SubmitConcernPage() {
             </div>
           </div>
 
-          {/* Auto-Assignment Preview */}
+          {/* Smart Case Priority + Auto-Assignment Preview */}
           {selectedCategories.length > 0 && (
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
-                <UserCheck className="h-4 w-4 text-teal-700" />
-                <span>
-                  Automatic Workload-Balanced Specialist Assignment (
-                  {selectedCategories.length}{' '}
-                  {selectedCategories.length === 1 ? 'team' : 'teams'})
-                </span>
+            <div className="space-y-3">
+              <div
+                className={`rounded-2xl border p-4 ${
+                  smartPriority.priority === 'High'
+                    ? 'border-rose-200 bg-rose-50/60'
+                    : 'border-blue-200 bg-blue-50/50'
+                }`}
+              >
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+                  <AlertTriangle
+                    className={`h-4 w-4 ${
+                      smartPriority.priority === 'High'
+                        ? 'text-rose-600'
+                        : 'text-[#0f2942]'
+                    }`}
+                  />
+                  <span>Smart Case Priority: {smartPriority.priority}</span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  {smartPriority.reason}
+                </p>
               </div>
-              <p className="mt-0.5 text-[11px] text-teal-800">
-                UniConnect checks active workloads inside each selected department and
-                routes directly to the available specialist:
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {selectedCategories.map((catId) => {
-                  const preview = autoAssignEmployee(catId, cases);
-                  return (
-                    <div
-                      key={catId}
-                      className="rounded-xl border border-teal-200 bg-white px-3 py-1.5 text-[11px]"
-                    >
-                      <span className="font-semibold text-slate-900">{catId}:</span>{' '}
-                      <span className="font-medium text-teal-700">
-                        {preview.owner}
-                      </span>{' '}
-                      <span className="text-slate-400">
-                        ({preview.activeLoad} active)
-                      </span>
-                    </div>
-                  );
-                })}
+
+              <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+                  <UserCheck className="h-4 w-4 text-teal-700" />
+                  <span>
+                    Smart Staff Assignment & Dedicated Coordinator (
+                    {selectedCategories.length}{' '}
+                    {selectedCategories.length === 1 ? 'team' : 'teams'})
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-teal-800">
+                  UniConnect assigns each task to the department specialist with the
+                  fewest active cases:
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {selectedCategories.map((catId, idx) => {
+                    const preview = autoAssignEmployee(catId, cases);
+                    return (
+                      <div
+                        key={catId}
+                        className="rounded-xl border border-teal-200 bg-white px-3 py-1.5 text-[11px]"
+                      >
+                        <span className="font-semibold text-slate-900">{catId}:</span>{' '}
+                        <span className="font-medium text-teal-700">
+                          {preview.owner}
+                        </span>{' '}
+                        <span className="text-slate-400">
+                          ({preview.activeLoad} active)
+                          {idx === 0 ? ' • Coordinator' : ''}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
