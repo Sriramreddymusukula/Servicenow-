@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   UserCircle2,
   RotateCcw,
+  PlayCircle,
 } from 'lucide-react';
 import { CATEGORIES, CATEGORY_GROUPS } from '../data/mockData';
 import { useUniConnect } from '../context/UniConnectContext';
@@ -40,6 +41,7 @@ export function Navbar() {
     activeNotifications,
     markNotificationsRead,
     resetDemoData,
+    startGuidedDemo,
   } = useUniConnect();
 
   const [notifOpen, setNotifOpen] = useState(false);
@@ -295,6 +297,20 @@ export function Navbar() {
             </Link>
           )}
 
+          {/* Guided Pitch Demo */}
+          <button
+            type="button"
+            onClick={() => {
+              startGuidedDemo();
+              navigate('/welcome');
+            }}
+            className="hidden items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-teal-600 lg:inline-flex"
+            title="Start 4-step Guided Pitch Demo"
+          >
+            <PlayCircle className="h-3.5 w-3.5" />
+            <span>Guided Demo</span>
+          </button>
+
           {/* Reset Demo Data */}
           <button
             type="button"
@@ -383,6 +399,32 @@ export function Navbar() {
                 Student Sign In
               </Link>
             )}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  startGuidedDemo();
+                  setMobileMenuOpen(false);
+                  navigate('/welcome');
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 py-2 text-xs font-semibold text-teal-800"
+              >
+                <PlayCircle className="h-3.5 w-3.5" />
+                Guided Demo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetDemoData();
+                  setMobileMenuOpen(false);
+                  navigate('/signin');
+                }}
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset
+              </button>
+            </div>
           </div>
         </div>
       )}

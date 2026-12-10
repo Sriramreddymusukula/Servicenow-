@@ -4,25 +4,36 @@ import {
   Activity,
   AlertCircle,
   ArrowRight,
+  BookOpen,
   Calendar,
   CheckCircle2,
   Clock,
+  Eye,
   FilePlus2,
   FolderOpen,
+  HeartHandshake,
   Info,
   RotateCcw,
   Sparkles,
   Star,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { useUniConnect } from '../context/UniConnectContext';
 import { StatusBadge, UrgencyBadge } from '../components/StatusBadge';
-import { computeCaseProgress, formatDate, formatDateTime } from '../utils/caseHelpers';
+import {
+  computeCaseProgress,
+  formatDate,
+  formatDateTime,
+  getPlainLanguageNextStep,
+} from '../utils/caseHelpers';
 
 export function CaseDashboardPage() {
   const {
     currentUser,
     studentCases,
+    connectPeerMentorNow,
+    updateStudentConsent,
     submitStudentFeedback,
     reopenCaseForAssistance,
   } = useUniConnect();
@@ -38,6 +49,7 @@ export function CaseDashboardPage() {
   const [addressed, setAddressed] = useState('Yes');
   const [feedbackComment, setFeedbackComment] = useState('');
   const [reopenReason, setReopenReason] = useState('');
+  const [reopenError, setReopenError] = useState('');
   const [showReopenBox, setShowReopenBox] = useState(false);
 
   useEffect(() => {
@@ -60,11 +72,16 @@ export function CaseDashboardPage() {
     setSelectedCaseId(id);
     setSearchParams({ case: id });
     setShowReopenBox(false);
+    setReopenError('');
   };
 
   const resolvedTaskCount = activeCase
     ? activeCase.tasks.filter((t) => t.status === 'Resolved').length
     : 0;
+
+  const hasPeerMentor = activeCase
+    ? activeCase.tasks.some((t) => t.team === 'Peer Mentorship & Wellbeing')
+    : false;
 
   const handleFeedbackSubmit = (e) => {
     e.preventDefault();
@@ -81,6 +98,11 @@ export function CaseDashboardPage() {
   const handleReopen = (e) => {
     e.preventDefault();
     if (!activeCase) return;
+    if (reopenReason.trim().length < 5) {
+      setReopenError('Please describe what additional support you need (at least 5 characters).');
+      return;
+    }
+    setReopenError('');
     reopenCaseForAssistance({
       caseId: activeCase.id,
       reason: reopenReason,
@@ -200,6 +222,24 @@ export function CaseDashboardPage() {
                   : 'lg:col-span-12 space-y-6'
               }
             >
+              {/* Crisis Support Banner if triggered */}
+              {activeCase.hasCrisisFlag && (
+                <div className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-rose-950">
+                  <HeartHandshake className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
+                  <div className="text-xs leading-relaxed">
+                    <p className="text-sm font-bold text-rose-900">
+                      Priority Safeguarding Care Active
+                    </p>
+                    <p className="mt-0.5">
+                      A specialist from <strong>Safeguarding & Crisis</strong> has been
+                      alerted immediately. If you want to talk to someone right now,
+                      call or text <strong>988</strong> or Campus Crisis at{' '}
+                      <strong>ext. 5555</strong>.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Summary Header Card */}
               <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
@@ -233,19 +273,29 @@ export function CaseDashboardPage() {
                   </Link>
                 </div>
 
-                {/* Next Expected Update Banner (Feature #7) */}
+                {/* Plain-Language "What Happens Next" Banner (UX #10) */}
+                <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-[#0f2942]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                    What Happens Next
+                  </p>
+                  <p className="mt-1 font-medium leading-relaxed">
+                    {getPlainLanguageNextStep(activeCase)}
+                  </p>
+                </div>
+
+                {/* Next Expected Update Banner */}
                 {activeCase.nextExpectedUpdate && activeCase.overallStatus !== 'Resolved' && (
                   <div
-                    className={`mt-4 flex items-start gap-3 rounded-2xl border p-3.5 text-xs ${
+                    className={`mt-3 flex items-start gap-3 rounded-2xl border p-3.5 text-xs ${
                       activeCase.nextExpectedUpdate.isDelayed
                         ? 'border-amber-200 bg-amber-50/70 text-amber-900'
-                        : 'border-blue-200 bg-blue-50/60 text-[#0f2942]'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-800'
                     }`}
                   >
                     {activeCase.nextExpectedUpdate.isDelayed ? (
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     ) : (
-                      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+                      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
                     )}
                     <div>
                       <p className="font-semibold">
@@ -332,6 +382,66 @@ export function CaseDashboardPage() {
                 </div>
               </div>
 
+              {/* "While You Wait" Support Card (Innovation #1) */}
+              {activeCase.overallStatus !== 'Resolved' && (
+                <section className="rounded-3xl border border-teal-200 bg-white p-6 shadow-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800">
+                        <BookOpen className="h-3.5 w-3.5" />
+                        While You Wait — Immediate Support (No 3-Week Silence)
+                      </span>
+                      <h2 className="mt-2 font-display text-base font-semibold text-slate-900">
+                        Bridge Resources & Interim Peer Check-In
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {getPlainLanguageNextStep(activeCase)}
+                      </p>
+                    </div>
+
+                    {!hasPeerMentor ? (
+                      <button
+                        type="button"
+                        onClick={() => connectPeerMentorNow({ caseId: activeCase.id })}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                      >
+                        <Users className="h-3.5 w-3.5" />
+                        Connect Peer Mentor Now
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 border border-emerald-200">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Peer Mentor Connected
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                      <p className="font-semibold text-slate-900">5-Min Grounding & Sleep</p>
+                      <p className="mt-1 text-[11px] text-slate-600">
+                        Guided breathing & sleep reset audio from Campus Wellbeing while
+                        you wait for your session.
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                      <p className="font-semibold text-slate-900">Emergency Fee Hold Guide</p>
+                      <p className="mt-1 text-[11px] text-slate-600">
+                        Your enrollment stays protected while Financial Aid & Billing review
+                        hardship waivers.
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                      <p className="font-semibold text-slate-900">Academic Extension Prep</p>
+                      <p className="mt-1 text-[11px] text-slate-600">
+                        No medical letter needed right away—Advising reviews your unified
+                        case directly.
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              )}
+
               {/* Department Cards */}
               <div>
                 <h2 className="mb-3 font-display text-base font-semibold text-slate-900">
@@ -385,7 +495,69 @@ export function CaseDashboardPage() {
                 </div>
               </div>
 
-              {/* Follow-Ups Scheduled (Feature #15) */}
+              {/* Student Consent Panel ("Who Can See My Story") */}
+              <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <Eye className="h-4 w-4 text-teal-600" />
+                  <h2 className="font-display">Who Can See My Story (Consent Controls)</h2>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Control whether each department sees your full description or only a
+                  task-level summary.
+                </p>
+
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {activeCase.tasks.map((task) => {
+                    const level = activeCase.consentMap?.[task.team] || 'full';
+                    return (
+                      <div
+                        key={task.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs"
+                      >
+                        <span className="font-semibold text-slate-800">{task.team}</span>
+                        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateStudentConsent({
+                                caseId: activeCase.id,
+                                team: task.team,
+                                level: 'full',
+                              })
+                            }
+                            className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
+                              level === 'full'
+                                ? 'bg-[#0f2942] text-white'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            Full Story
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateStudentConsent({
+                                caseId: activeCase.id,
+                                team: task.team,
+                                level: 'summary',
+                              })
+                            }
+                            className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
+                              level === 'summary'
+                                ? 'bg-teal-600 text-white'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            Summary Only
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Follow-Ups Scheduled */}
               {(activeCase.followUps || []).length > 0 && (
                 <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
                   <h2 className="font-display text-base font-semibold text-slate-900">
@@ -423,7 +595,7 @@ export function CaseDashboardPage() {
                 </div>
               )}
 
-              {/* Student Feedback System (Feature #11) when Resolved */}
+              {/* Student Feedback System when Resolved */}
               {activeCase.overallStatus === 'Resolved' && (
                 <div className="rounded-3xl border border-emerald-200 bg-white p-6 shadow-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -461,10 +633,18 @@ export function CaseDashboardPage() {
                         id="reopen-reason-input"
                         rows={2}
                         value={reopenReason}
-                        onChange={(e) => setReopenReason(e.target.value)}
+                        onChange={(e) => {
+                          setReopenReason(e.target.value);
+                          if (reopenError) setReopenError('');
+                        }}
                         placeholder="Describe what still needs follow-up..."
                         className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-xs text-slate-800"
                       />
+                      {reopenError && (
+                        <p className="text-[11px] font-medium text-rose-600" role="alert">
+                          {reopenError}
+                        </p>
+                      )}
                       <button
                         type="submit"
                         className="rounded-xl bg-[#0f2942] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163a5f]"

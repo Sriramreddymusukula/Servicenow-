@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { UniConnectProvider, useUniConnect } from './context/UniConnectContext';
 import { Navbar } from './components/Navbar';
+import { CrisisSupportBar } from './components/CrisisSupportBar';
+import { GuidedDemoBanner } from './components/GuidedDemoBanner';
 import { ToastContainer } from './components/ToastContainer';
 import { SignInPage } from './pages/SignInPage';
 import { WelcomePage } from './pages/WelcomePage';
@@ -43,6 +45,8 @@ function AppShell() {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
       <Navbar />
+      <CrisisSupportBar />
+      <GuidedDemoBanner />
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<HomeRedirect />} />

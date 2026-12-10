@@ -11,7 +11,11 @@ import {
 import { useUniConnect } from '../context/UniConnectContext';
 import { StatusBadge, UrgencyBadge } from '../components/StatusBadge';
 import { Timeline } from '../components/Timeline';
-import { computeCaseProgress, formatDate } from '../utils/caseHelpers';
+import {
+  computeCaseProgress,
+  formatDate,
+  getPlainLanguageNextStep,
+} from '../utils/caseHelpers';
 
 export function SupportProgressPage() {
   const { caseId } = useParams();
@@ -95,7 +99,16 @@ export function SupportProgressPage() {
         </div>
 
         {/* Dedicated Case Coordinator + Next Expected Update */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-[#0f2942]">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
+            What Happens Next
+          </p>
+          <p className="mt-1 font-medium leading-relaxed">
+            {getPlainLanguageNextStep(caseItem)}
+          </p>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {caseItem.coordinator && (
             <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
               <UserCheck className="h-4 w-4 shrink-0 text-[#0f2942]" />

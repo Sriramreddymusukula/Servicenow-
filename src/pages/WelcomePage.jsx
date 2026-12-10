@@ -73,8 +73,8 @@ export function WelcomePage() {
             Tell Your Story Once
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Select all support areas you need in a single request—academic, financial,
-            personal, or counselling.
+            Select all support areas you need across 12 university departments in a
+            single request—academic, financial, wellbeing, or campus life.
           </p>
         </div>
 
@@ -99,8 +99,8 @@ export function WelcomePage() {
             Confidential by Design
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Sensitive counselling notes remain strictly within the Counselling Team
-            while teams coordinate on timelines.
+            Sensitive clinical notes remain strictly within Counselling, Health, and
+            Safeguarding teams while departments coordinate on timelines.
           </p>
         </div>
       </section>

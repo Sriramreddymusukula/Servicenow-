@@ -9,11 +9,47 @@ export function isConfidentialTeam(teamName) {
 }
 
 /**
- * Smart Case Priority (Feature #1):
- * Analyzes selected concern categories, student urgency, and text signals
- * to suggest Low, Medium, or High priority with a transparent explanation.
+ * Self-harm & crisis keyword detection (UX #8):
+ * Immediately flags high-risk language for instant Safeguarding & Crisis routing.
+ */
+export function detectSelfHarmRisk(text = '') {
+  const lower = (text || '').toLowerCase();
+  const patterns = [
+    { regex: /\bsuicid(e|al)\b/, label: 'suicide' },
+    { regex: /\bself[- ]?harm\b/, label: 'self-harm' },
+    { regex: /\bhurt(ing)? myself\b/, label: 'hurt myself' },
+    { regex: /\bend my life\b/, label: 'end my life' },
+    { regex: /\bkill myself\b/, label: 'kill myself' },
+    { regex: /\bhopeless\b/, label: 'hopeless' },
+    { regex: /\bdon'?t want to live\b/, label: "don't want to live" },
+  ];
+
+  const matched = patterns
+    .filter((p) => p.regex.test(lower))
+    .map((p) => p.label);
+
+  return {
+    isCrisis: matched.length > 0,
+    matchedKeywords: matched,
+  };
+}
+
+/**
+ * Smart Case Priority (Feature #1 + Self-harm keyword override):
+ * Analyzes selected concern categories, student urgency, and text signals.
  */
 export function computeSmartPriority(categories = [], urgency = 'Medium', description = '') {
+  const crisis = detectSelfHarmRisk(description);
+  if (crisis.isCrisis) {
+    return {
+      priority: 'High',
+      isCrisis: true,
+      matchedKeywords: crisis.matchedKeywords,
+      reason:
+        'Urgent crisis/wellbeing language detected — High Priority with immediate Safeguarding & Crisis routing.',
+    };
+  }
+
   const count = categories.length;
   const hasClinicalOrCrisis = categories.some((c) => isConfidentialTeam(c));
   const textLower = (description || '').toLowerCase();
@@ -34,6 +70,8 @@ export function computeSmartPriority(categories = [], urgency = 'Medium', descri
     if (urgency === 'High' || hasHighRiskKeywords) reasons.push('urgent impact signals');
     return {
       priority: 'High',
+      isCrisis: false,
+      matchedKeywords: [],
       reason: `Suggested High Priority (${reasons.join(', ') || 'elevated urgency'}).`,
     };
   }
@@ -41,12 +79,16 @@ export function computeSmartPriority(categories = [], urgency = 'Medium', descri
   if (urgency === 'Medium' || count === 2 || hasClinicalOrCrisis) {
     return {
       priority: 'Medium',
+      isCrisis: false,
+      matchedKeywords: [],
       reason: 'Suggested Medium Priority (multi-area or time-sensitive coordination).',
     };
   }
 
   return {
     priority: 'Low',
+    isCrisis: false,
+    matchedKeywords: [],
     reason: 'Suggested Low Priority (single standard support inquiry).',
   };
 }
@@ -88,6 +130,201 @@ export function autoAssignEmployee(teamName, cases = []) {
     activeLoad: minLoad,
     rosterSize: roster.length,
   };
+}
+
+export function isTaskOverdue(task) {
+  if (!task || task.status === 'Resolved') return false;
+  if (task.escalated) return true;
+  if (!task.slaDeadline) return false;
+  return Date.now() > new Date(task.slaDeadline).getTime();
+}
+
+/**
+ * Early-Warning Flags for Coordinators (Innovation #4):
+ */
+export function computeEarlyWarningFlags(caseItem, allCases = []) {
+  if (!caseItem) return [];
+  const flags = [];
+
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const recentStudentCases = allCases.filter(
+    (c) =>
+      c.studentId === caseItem.studentId &&
+      new Date(c.createdAt).getTime() >= thirtyDaysAgo
+  );
+  if (recentStudentCases.length >= 2) {
+    flags.push({
+      id: 'repeat-30d',
+      label: `Repeat support: ${recentStudentCases.length} cases in 30 days`,
+      severity: 'amber',
+    });
+  }
+
+  const overdueOpen = (caseItem.tasks || []).filter((t) => isTaskOverdue(t));
+  if (overdueOpen.length >= 2) {
+    flags.push({
+      id: 'two-overdue',
+      label: `${overdueOpen.length} teams overdue on SLA`,
+      severity: 'rose',
+    });
+  }
+
+  if (caseItem.hasCrisisFlag) {
+    flags.push({
+      id: 'crisis-flag',
+      label: 'Distress language flagged for Safeguarding',
+      severity: 'rose',
+    });
+  }
+
+  const hasAcademic = (caseItem.tasks || []).some((t) =>
+    ['Academic Advising', 'Exams & Deferrals', 'Career & Placement'].includes(t.team)
+  );
+  const hasFinancial = (caseItem.tasks || []).some((t) =>
+    ['Financial Aid & Bursaries', 'Tuition & Billing'].includes(t.team)
+  );
+  const hasWellbeing = (caseItem.tasks || []).some((t) =>
+    ['Mental Health & Counselling', 'Peer Mentorship & Wellbeing'].includes(t.team)
+  );
+  if (hasAcademic && hasFinancial && hasWellbeing) {
+    flags.push({
+      id: 'compound-risk',
+      label: 'Compound academic + financial + wellbeing pattern',
+      severity: 'blue',
+    });
+  }
+
+  return flags;
+}
+
+/**
+ * Smart Referral Suggestions (Innovation #5):
+ */
+export function getSmartReferralSuggestions(caseItem) {
+  if (!caseItem) return [];
+  const assigned = new Set((caseItem.tasks || []).map((t) => t.team));
+  const pendingRefs = new Set(
+    (caseItem.referrals || [])
+      .filter((r) => r.status === 'Pending')
+      .map((r) => r.toTeam)
+  );
+  const dismissed = new Set(caseItem.dismissedSuggestions || []);
+  const text = (caseItem.description || '').toLowerCase();
+
+  const suggestions = [];
+
+  const canSuggest = (team) =>
+    !assigned.has(team) && !pendingRefs.has(team) && !dismissed.has(team);
+
+  const hasFinancialSignal =
+    assigned.has('Financial Aid & Bursaries') ||
+    assigned.has('Tuition & Billing') ||
+    /fee|tuition|rent|money|bursary|financial|job/.test(text);
+  const hasExamOrAcademicSignal =
+    assigned.has('Academic Advising') ||
+    assigned.has('Exams & Deferrals') ||
+    /exam|marks|grade|assignment|midterm|extension/.test(text);
+  const hasStressSignal =
+    /stress|sleep|insomnia|anxiety|burnout|overwhelm|tired/.test(text);
+
+  if (
+    (hasFinancialSignal && hasExamOrAcademicSignal || hasStressSignal) &&
+    canSuggest('Mental Health & Counselling')
+  ) {
+    suggestions.push({
+      team: 'Mental Health & Counselling',
+      reason:
+        'Fee/academic pressure and stress signals detected — consider confidential Mental Health & Counselling.',
+    });
+  }
+
+  if (
+    assigned.has('Mental Health & Counselling') &&
+    canSuggest('Peer Mentorship & Wellbeing')
+  ) {
+    suggestions.push({
+      team: 'Peer Mentorship & Wellbeing',
+      reason:
+        'Provide an immediate 16-hour peer check-in bridge while full counselling sessions are scheduled.',
+    });
+  }
+
+  if (/visa|international|overseas|wire/.test(text) && canSuggest('International Student Office')) {
+    suggestions.push({
+      team: 'International Student Office',
+      reason: 'International/visa context mentioned — consider looping in International Student Office.',
+    });
+  }
+
+  if (/injury|crutch|mobility|access|seating|medical/.test(text) && canSuggest('Disability & Accessibility')) {
+    suggestions.push({
+      team: 'Disability & Accessibility',
+      reason: 'Physical or classroom accommodation cues found — consider Disability & Accessibility.',
+    });
+  }
+
+  return suggestions;
+}
+
+/**
+ * Simulated AI Case Handoff Summary (Innovation #2):
+ */
+export function generateAiHandoffSummary(caseItem) {
+  if (!caseItem) return '';
+  const teamNames = (caseItem.tasks || []).map((t) => t.team).join(', ');
+  const resolved = (caseItem.tasks || []).filter((t) => t.status === 'Resolved');
+  const active = (caseItem.tasks || []).filter((t) => t.status !== 'Resolved');
+
+  const snippet = (caseItem.description || '').trim();
+  const shortStory = snippet.length > 160 ? `${snippet.slice(0, 157)}...` : snippet;
+
+  const lines = [
+    `• Core Need (${caseItem.priority || caseItem.urgency} Priority): ${shortStory}`,
+    `• Progress Across ${caseItem.tasks?.length || 0} Teams (${teamNames}): ${
+      resolved.length > 0
+        ? `${resolved.map((t) => t.team).join(', ')} resolved`
+        : 'No tasks resolved yet'
+    }; active with ${
+      active.length > 0
+        ? active.map((t) => `${t.team} (${t.owner})`).join(', ')
+        : 'none'
+    }.`,
+    `• Next Action: ${
+      caseItem.nextExpectedUpdate
+        ? `${caseItem.nextExpectedUpdate.department} update due ${formatDate(
+            caseItem.nextExpectedUpdate.expectedBy
+          )} (${caseItem.nextExpectedUpdate.note})`
+        : 'Coordinator monitoring progress.'
+    }`,
+  ];
+  return lines.join('\n');
+}
+
+/**
+ * Plain-Language Progress Sentence (UX #10):
+ */
+export function getPlainLanguageNextStep(caseItem) {
+  if (!caseItem) return '';
+  if (caseItem.overallStatus === 'Resolved') {
+    return 'All assigned departments have finished their work on your case. You can leave feedback or request further help anytime.';
+  }
+
+  const next = caseItem.nextExpectedUpdate;
+  if (next) {
+    const targetTask = (caseItem.tasks || []).find((t) => t.team === next.department);
+    const person = targetTask?.owner || `A specialist from ${next.department}`;
+    const when = formatDate(next.expectedBy);
+    return `${person} (${next.department}) will contact you with an update by ${when}${
+      next.note ? ` — ${next.note}` : '.'
+    }`;
+  }
+
+  const firstOpen = (caseItem.tasks || []).find((t) => t.status !== 'Resolved');
+  if (firstOpen) {
+    return `${firstOpen.owner} from ${firstOpen.team} is currently handling your request and will post the next update soon.`;
+  }
+
+  return 'Your case coordinator is reviewing your request and will reach out shortly.';
 }
 
 export function computeOverallStatus(tasks) {
@@ -190,7 +427,10 @@ export function getVisibleTimelineEntries(timeline = [], viewerRole = 'Student')
 
 export function formatDate(isoString) {
   if (!isoString) return '—';
-  const date = new Date(isoString);
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(isoString)
+    ? `${isoString}T12:00:00`
+    : isoString;
+  const date = new Date(normalized);
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -210,7 +450,7 @@ export function formatDateTime(isoString) {
 }
 
 /**
- * Department Performance Analytics & Bottleneck Detection (Features #9, #10, #12)
+ * Department Performance Analytics, Bottleneck Detection & Impact Counter
  */
 export function computeAdminMetrics(cases) {
   const totalCases = cases.length;
@@ -220,6 +460,14 @@ export function computeAdminMetrics(cases) {
   const highPriorityOpen = cases.filter(
     (c) => (c.priority || c.urgency) === 'High' && c.overallStatus !== 'Resolved'
   ).length;
+
+  // Impact Counter (Innovation #6): each extra connected department avoids 1 repeat story
+  const repeatsAvoided = cases.reduce(
+    (sum, c) => sum + Math.max(0, (c.tasks?.length || 1) - 1),
+    0
+  );
+  // Traditional sequential wait in PPT = ~3 weeks (21 days) per multi-dept cycle
+  const daysWaitSaved = multiDeptCases * 18;
 
   let avgResolutionHours = 0;
   if (resolvedCases.length > 0) {
@@ -251,7 +499,7 @@ export function computeAdminMetrics(cases) {
     const active = matchingEntries.filter((e) => e.task.status !== 'Resolved').length;
     const resolved = matchingEntries.filter((e) => e.task.status === 'Resolved').length;
     const overdueCount = matchingEntries.filter(
-      (e) => e.task.status !== 'Resolved' && e.task.escalated
+      (e) => e.task.status !== 'Resolved' && isTaskOverdue(e.task)
     ).length;
 
     const respList = matchingEntries
@@ -293,7 +541,7 @@ export function computeAdminMetrics(cases) {
 
   const escalatedTasks = cases.flatMap((c) =>
     (c.tasks || [])
-      .filter((t) => t.status !== 'Resolved' && t.escalated)
+      .filter((t) => t.status !== 'Resolved' && isTaskOverdue(t))
       .map((t) => ({
         caseId: c.id,
         studentName: c.studentName,
@@ -325,6 +573,9 @@ export function computeAdminMetrics(cases) {
     resolvedCount: resolvedCases.length,
     multiDeptCases,
     highPriorityOpen,
+    storiesToldOnce: totalCases,
+    repeatsAvoided,
+    daysWaitSaved,
     totalDepartments: CATEGORIES.length,
     avgResponseHours,
     avgResolutionHours,

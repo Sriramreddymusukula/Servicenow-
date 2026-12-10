@@ -60,6 +60,35 @@ export function AdminDashboardPage() {
         </p>
       </div>
 
+      {/* Wait-Time & Impact Counter (Innovation #6) */}
+      <section className="mt-6 rounded-3xl bg-gradient-to-r from-[#0f2942] via-[#163a5f] to-[#0d9488] p-6 text-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-200">
+              Measurable Student Impact (vs. 3-Week Fragmented Baseline)
+            </span>
+            <p className="mt-1 font-display text-lg font-bold">
+              {metrics.storiesToldOnce} {metrics.storiesToldOnce === 1 ? 'story' : 'stories'} told once •{' '}
+              {metrics.repeatsAvoided} repeat explanations avoided
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <div className="rounded-2xl bg-white/15 px-4 py-2.5 text-center backdrop-blur">
+              <p className="font-display text-2xl font-bold text-teal-200">
+                {metrics.repeatsAvoided}
+              </p>
+              <p className="text-[11px] text-slate-100">Repeats Avoided</p>
+            </div>
+            <div className="rounded-2xl bg-white/15 px-4 py-2.5 text-center backdrop-blur">
+              <p className="font-display text-2xl font-bold text-teal-200">
+                {metrics.daysWaitSaved}d
+              </p>
+              <p className="text-[11px] text-slate-100">Est. Wait Saved</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Bottleneck Detection & Case Escalation Alerts (Features #10 & #12) */}
       {(metrics.bottlenecks.length > 0 || metrics.escalatedTasks.length > 0) && (
         <section className="mt-6 grid gap-4 lg:grid-cols-2">

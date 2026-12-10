@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -13,6 +13,8 @@ import {
   Search,
   Send,
   ShieldAlert,
+  Sparkles,
+  Sun,
   User,
   XCircle,
 } from 'lucide-react';
@@ -21,9 +23,13 @@ import { useUniConnect } from '../context/UniConnectContext';
 import { StatusBadge, UrgencyBadge } from '../components/StatusBadge';
 import { Timeline } from '../components/Timeline';
 import {
+  computeEarlyWarningFlags,
   formatDate,
   formatDateTime,
+  generateAiHandoffSummary,
+  getSmartReferralSuggestions,
   isConfidentialTeam,
+  isTaskOverdue,
 } from '../utils/caseHelpers';
 
 export function StaffPortalPage() {
@@ -33,6 +39,8 @@ export function StaffPortalPage() {
     updateCasePriority,
     updateDepartmentTask,
     logSensitiveAccess,
+    saveAiSummary,
+    dismissSmartSuggestion,
     initiateReferral,
     respondToReferral,
     addCollaborationMessage,
@@ -44,13 +52,16 @@ export function StaffPortalPage() {
     completeFollowUp,
   } = useUniConnect();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [viewMode, setViewMode] = useState('all'); // 'all' | 'myday'
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCaseId, setSelectedCaseId] = useState(
     searchParams.get('case') || null
   );
   const [activeTab, setActiveTab] = useState('task'); // 'task' | 'collab' | 'followups'
+  const [aiDraft, setAiDraft] = useState('');
+  const [showAiEditor, setShowAiEditor] = useState(false);
 
   // Task edit form state
   const [taskStatus, setTaskStatus] = useState('Assigned');
@@ -63,12 +74,15 @@ export function StaffPortalPage() {
   const [referralDept, setReferralDept] = useState('');
   const [referralReason, setReferralReason] = useState('');
   const [decisionReasons, setDecisionReasons] = useState({});
+  const [referralErrors, setReferralErrors] = useState({});
 
   // Collaboration state
   const [collabText, setCollabText] = useState('');
   const [collabMentions, setCollabMentions] = useState([]);
+  const [collabError, setCollabError] = useState('');
   const [newActionTitle, setNewActionTitle] = useState('');
   const [newActionTeam, setNewActionTeam] = useState('');
+  const [actionItemError, setActionItemError] = useState('');
 
   // Next Expected Update & Follow-Up state
   const [nextUpdateDate, setNextUpdateDate] = useState('');
@@ -79,7 +93,9 @@ export function StaffPortalPage() {
   const [followUpDate, setFollowUpDate] = useState('');
   const [followUpDept, setFollowUpDept] = useState('');
   const [followUpNote, setFollowUpNote] = useState('');
+  const [followUpError, setFollowUpError] = useState('');
   const [outcomeNotes, setOutcomeNotes] = useState({});
+  const lastAuditKeyRef = useRef('');
 
   const isConfidentialRole = isConfidentialTeam(activeRole);
 
@@ -107,7 +123,15 @@ export function StaffPortalPage() {
   }, [cases, activeRole]);
 
   const filteredItems = useMemo(() => {
-    return teamItems.filter(({ caseItem, task }) => {
+    const base = teamItems.filter(({ caseItem, task }) => {
+      if (viewMode === 'myday') {
+        const needsAction =
+          task.status !== 'Resolved' ||
+          (caseItem.followUps || []).some(
+            (f) => f.assignedTeam === activeRole && f.status === 'Scheduled'
+          );
+        if (!needsAction) return false;
+      }
       const matchesStatus =
         statusFilter === 'All' || task.status === statusFilter;
       const q = searchQuery.trim().toLowerCase();
@@ -118,13 +142,45 @@ export function StaffPortalPage() {
         caseItem.studentId.toLowerCase().includes(q);
       return matchesStatus && matchesSearch;
     });
-  }, [teamItems, statusFilter, searchQuery]);
+
+    if (viewMode === 'myday') {
+      return [...base].sort((a, b) => {
+        const aOverdue = isTaskOverdue(a.task) ? 1 : 0;
+        const bOverdue = isTaskOverdue(b.task) ? 1 : 0;
+        if (aOverdue !== bOverdue) return bOverdue - aOverdue;
+        const pScore = { High: 3, Medium: 2, Low: 1 };
+        return (
+          (pScore[b.caseItem.priority || b.caseItem.urgency] || 2) -
+          (pScore[a.caseItem.priority || a.caseItem.urgency] || 2)
+        );
+      });
+    }
+    return base;
+  }, [teamItems, viewMode, activeRole, statusFilter, searchQuery]);
+
+  const myDayCount = useMemo(
+    () =>
+      teamItems.filter(
+        ({ caseItem, task }) =>
+          task.status !== 'Resolved' ||
+          (caseItem.followUps || []).some(
+            (f) => f.assignedTeam === activeRole && f.status === 'Scheduled'
+          )
+      ).length,
+    [teamItems, activeRole]
+  );
+
+  const paramCase = searchParams.get('case');
 
   useEffect(() => {
-    const paramCase = searchParams.get('case');
-    if (paramCase && filteredItems.some((i) => i.caseItem.id === paramCase)) {
+    if (paramCase) {
+      setStatusFilter('All');
       setSelectedCaseId(paramCase);
-    } else if (
+    }
+  }, [paramCase]);
+
+  useEffect(() => {
+    if (
       filteredItems.length > 0 &&
       !filteredItems.some((item) => item.caseItem.id === selectedCaseId)
     ) {
@@ -132,7 +188,14 @@ export function StaffPortalPage() {
     } else if (filteredItems.length === 0) {
       setSelectedCaseId(null);
     }
-  }, [filteredItems, selectedCaseId, searchParams]);
+  }, [filteredItems, selectedCaseId]);
+
+  const handleSelectCase = (caseId) => {
+    setSelectedCaseId(caseId);
+    if (searchParams.get('case')) {
+      setSearchParams({});
+    }
+  };
 
   const activeEntry =
     filteredItems.find((item) => item.caseItem.id === selectedCaseId) ||
@@ -153,13 +216,26 @@ export function StaffPortalPage() {
   }, [activeEntry]);
 
   useEffect(() => {
+    if (
+      availableReferralDepartments.length > 0 &&
+      !availableReferralDepartments.some((d) => d.team === referralDept)
+    ) {
+      setReferralDept(availableReferralDepartments[0].team);
+    } else if (availableReferralDepartments.length === 0) {
+      setReferralDept('');
+    }
+  }, [availableReferralDepartments, referralDept]);
+
+  useEffect(() => {
     if (activeEntry) {
       setTaskStatus(activeEntry.task.status);
       setOwnerName(activeEntry.task.owner);
       setActionNote('');
       setConfidentialNote(activeEntry.task.confidentialNotes || '');
       setFormError('');
-      setReferralDept(availableReferralDepartments[0]?.team || '');
+      setCollabError('');
+      setActionItemError('');
+      setFollowUpError('');
       setReferralReason('');
       setNewActionTeam(activeEntry.caseItem.tasks[0]?.team || activeRole);
       setNextUpdateDate(
@@ -178,8 +254,16 @@ export function StaffPortalPage() {
       );
       setFollowUpDept(activeRole);
       setFollowUpNote('');
+      setShowAiEditor(false);
+      setAiDraft(activeEntry.caseItem.aiSummary?.text || '');
 
-      if (isConfidentialRole && activeEntry.task.confidentialNotes) {
+      const auditKey = `${activeEntry.caseItem.id}:${activeRole}`;
+      if (
+        isConfidentialRole &&
+        activeEntry.task.confidentialNotes &&
+        lastAuditKeyRef.current !== auditKey
+      ) {
+        lastAuditKeyRef.current = auditKey;
         logSensitiveAccess({
           caseId: activeEntry.caseItem.id,
           actorTeam: activeRole,
@@ -197,6 +281,11 @@ export function StaffPortalPage() {
   const handleSaveUpdate = (e) => {
     e.preventDefault();
     if (!activeEntry) return;
+
+    if (!ownerName.trim()) {
+      setFormError('Assigned staff member name cannot be empty.');
+      return;
+    }
 
     if (!actionNote.trim() && taskStatus === activeEntry.task.status) {
       setFormError('Change the status or enter an action note before saving.');
@@ -231,7 +320,12 @@ export function StaffPortalPage() {
 
   const handlePostCollabMessage = (e) => {
     e.preventDefault();
-    if (!activeEntry || !collabText.trim()) return;
+    if (!activeEntry) return;
+    if (!collabText.trim()) {
+      setCollabError('Please enter a message before posting.');
+      return;
+    }
+    setCollabError('');
     addCollaborationMessage({
       caseId: activeEntry.caseItem.id,
       text: collabText,
@@ -251,7 +345,12 @@ export function StaffPortalPage() {
 
   const handleAddActionItem = (e) => {
     e.preventDefault();
-    if (!activeEntry || !newActionTitle.trim()) return;
+    if (!activeEntry) return;
+    if (!newActionTitle.trim()) {
+      setActionItemError('Please describe the shared action item.');
+      return;
+    }
+    setActionItemError('');
     addSharedActionItem({
       caseId: activeEntry.caseItem.id,
       title: newActionTitle,
@@ -276,7 +375,16 @@ export function StaffPortalPage() {
 
   const handleScheduleFollowUp = (e) => {
     e.preventDefault();
-    if (!activeEntry || !followUpDate) return;
+    if (!activeEntry) return;
+    if (!followUpDate) {
+      setFollowUpError('Please choose a follow-up date.');
+      return;
+    }
+    if (!followUpNote.trim()) {
+      setFollowUpError('Please enter a brief goal for the follow-up.');
+      return;
+    }
+    setFollowUpError('');
     scheduleFollowUp({
       caseId: activeEntry.caseItem.id,
       scheduledDate: followUpDate,
@@ -361,15 +469,26 @@ export function StaffPortalPage() {
                 <input
                   type="text"
                   value={decisionReasons[referral.id] || ''}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setDecisionReasons((prev) => ({
                       ...prev,
                       [referral.id]: e.target.value,
-                    }))
-                  }
-                  placeholder="Optional acceptance note or rejection reason..."
+                    }));
+                    if (referralErrors[referral.id]) {
+                      setReferralErrors((prev) => ({
+                        ...prev,
+                        [referral.id]: undefined,
+                      }));
+                    }
+                  }}
+                  placeholder="Acceptance note (optional) or rejection reason (required to reject)..."
                   className="mt-2.5 w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
                 />
+                {referralErrors[referral.id] && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600" role="alert">
+                    {referralErrors[referral.id]}
+                  </p>
+                )}
 
                 <div className="mt-2.5 flex items-center gap-2">
                   <button
@@ -383,7 +502,7 @@ export function StaffPortalPage() {
                         actorRole: activeRole,
                       });
                       setStatusFilter('All');
-                      setSelectedCaseId(caseItem.id);
+                      handleSelectCase(caseItem.id);
                     }}
                     className="inline-flex items-center gap-1 rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
                   >
@@ -392,16 +511,23 @@ export function StaffPortalPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const reason = (decisionReasons[referral.id] || '').trim();
+                      if (!reason) {
+                        setReferralErrors((prev) => ({
+                          ...prev,
+                          [referral.id]: 'Please enter a reason before rejecting this referral.',
+                        }));
+                        return;
+                      }
                       respondToReferral({
                         caseId: caseItem.id,
                         referralId: referral.id,
                         decision: 'Rejected',
-                        decisionReason:
-                          decisionReasons[referral.id] || 'Outside department scope.',
+                        decisionReason: reason,
                         actorRole: activeRole,
-                      })
-                    }
+                      });
+                    }}
                     className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                   >
                     <XCircle className="h-3.5 w-3.5" />
@@ -414,32 +540,63 @@ export function StaffPortalPage() {
         </section>
       )}
 
-      {/* Status Filters */}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {['All', ...STATUS_OPTIONS].map((status) => {
-          const active = statusFilter === status;
-          return (
-            <button
-              key={status}
-              type="button"
-              onClick={() => setStatusFilter(status)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                active
-                  ? 'border-[#0f2942] bg-[#0f2942] text-white'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <span>{status}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                  active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+      {/* My Day Toggle + Status Filters */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {['All', ...STATUS_OPTIONS].map((status) => {
+            const active = statusFilter === status;
+            return (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setStatusFilter(status)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'border-[#0f2942] bg-[#0f2942] text-white'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                {countsByStatus[status] ?? 0}
-              </span>
-            </button>
-          );
-        })}
+                <span>{status}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {countsByStatus[status] ?? 0}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode('all')}
+            className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+              viewMode === 'all'
+                ? 'bg-[#0f2942] text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            All Cases ({teamItems.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('myday');
+              setStatusFilter('All');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+              viewMode === 'myday'
+                ? 'bg-teal-600 text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Sun className="h-3.5 w-3.5" />
+            <span>My Day ({myDayCount})</span>
+          </button>
+        </div>
       </div>
 
       {/* Main Split View */}
@@ -467,7 +624,7 @@ export function StaffPortalPage() {
                 <button
                   key={task.id}
                   type="button"
-                  onClick={() => setSelectedCaseId(caseItem.id)}
+                  onClick={() => handleSelectCase(caseItem.id)}
                   className={`w-full rounded-2xl border p-4 text-left transition-all ${
                     isHigh ? 'border-l-4 border-l-rose-500' : ''
                   } ${
@@ -547,6 +704,11 @@ export function StaffPortalPage() {
                       {activeEntry.caseItem.studentProgram} • Submitted{' '}
                       {formatDateTime(activeEntry.caseItem.createdAt)}
                     </p>
+                    {activeEntry.caseItem.priorityReason && (
+                      <p className="mt-1 text-[11px] font-medium text-slate-600">
+                        Priority basis: {activeEntry.caseItem.priorityReason}
+                      </p>
+                    )}
                   </div>
 
                   {/* Manual Priority Override (Feature #1) */}
@@ -586,6 +748,31 @@ export function StaffPortalPage() {
                     />
                   </div>
                 </div>
+
+                {/* Early-Warning Flags (Innovation #4) */}
+                {(() => {
+                  const flags = computeEarlyWarningFlags(activeEntry.caseItem, cases);
+                  if (flags.length === 0) return null;
+                  return (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {flags.map((flag) => (
+                        <span
+                          key={flag.id}
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-[11px] font-semibold ${
+                            flag.severity === 'rose'
+                              ? 'border-rose-200 bg-rose-50 text-rose-800'
+                              : flag.severity === 'amber'
+                              ? 'border-amber-200 bg-amber-50 text-amber-800'
+                              : 'border-blue-200 bg-blue-50 text-blue-800'
+                          }`}
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          Early Warning: {flag.label}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {/* Connected Departments Matrix */}
                 <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/40 p-4">
@@ -644,7 +831,7 @@ export function StaffPortalPage() {
                   </div>
                 </div>
 
-                {/* Student's Story */}
+                {/* Student's Story (Consent-Scoped) */}
                 <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -654,10 +841,134 @@ export function StaffPortalPage() {
                       Your Focus: {activeEntry.task.category}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
-                    {activeEntry.caseItem.description}
-                  </p>
+                  {activeEntry.caseItem.consentMap?.[activeRole] === 'summary' ? (
+                    <p className="mt-1.5 flex items-center gap-1.5 text-xs italic text-slate-500">
+                      <Lock className="h-3.5 w-3.5 shrink-0" />
+                      Student set consent to Summary Only for {activeRole} — review the
+                      AI Handoff Summary or Shared Action Items below.
+                    </p>
+                  ) : (
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+                      {activeEntry.caseItem.description}
+                    </p>
+                  )}
                 </div>
+
+                {/* Human-Confirmed AI Case Handoff Summary (Innovation #2) */}
+                <div className="mt-4 rounded-2xl border border-teal-200 bg-teal-50/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+                      <Sparkles className="h-4 w-4 text-teal-700" />
+                      <span>AI Handoff Summary (Human-Confirmed)</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAiDraft(generateAiHandoffSummary(activeEntry.caseItem));
+                        setShowAiEditor(true);
+                      }}
+                      className="rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-50"
+                    >
+                      {activeEntry.caseItem.aiSummary
+                        ? 'Regenerate Summary'
+                        : 'Generate Handoff Summary'}
+                    </button>
+                  </div>
+
+                  {activeEntry.caseItem.aiSummary && !showAiEditor && (
+                    <div className="mt-2.5 rounded-xl border border-teal-200 bg-white p-3 text-xs text-slate-700">
+                      <pre className="whitespace-pre-wrap font-sans leading-relaxed">
+                        {activeEntry.caseItem.aiSummary.text}
+                      </pre>
+                      <p className="mt-2 text-[10px] font-semibold text-emerald-700">
+                        Confirmed by {activeEntry.caseItem.aiSummary.confirmedBy} •{' '}
+                        {formatDateTime(activeEntry.caseItem.aiSummary.confirmedAt)}
+                      </p>
+                    </div>
+                  )}
+
+                  {showAiEditor && (
+                    <div className="mt-2.5 space-y-2">
+                      <textarea
+                        rows={4}
+                        aria-label="Editable AI handoff summary"
+                        value={aiDraft}
+                        onChange={(e) => setAiDraft(e.target.value)}
+                        className="w-full rounded-xl border border-teal-200 bg-white p-3 text-xs text-slate-800"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowAiEditor(false)}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            saveAiSummary({
+                              caseId: activeEntry.caseItem.id,
+                              summaryText: aiDraft,
+                              actorRole: activeRole,
+                              confirmedBy: activeEntry.task.owner,
+                            });
+                            setShowAiEditor(false);
+                          }}
+                          className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                        >
+                          Confirm Handoff Summary
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Smart Referral Suggestions (Innovation #5) */}
+                {(() => {
+                  const suggestions = getSmartReferralSuggestions(activeEntry.caseItem);
+                  if (suggestions.length === 0) return null;
+                  const top = suggestions[0];
+                  return (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3.5 text-xs">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-indigo-950">
+                          Smart Referral Suggestion: Consider {top.team}
+                        </p>
+                        <p className="mt-0.5 text-indigo-900/80">{top.reason}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            initiateReferral({
+                              caseId: activeEntry.caseItem.id,
+                              toTeam: top.team,
+                              reason: top.reason,
+                              actorRole: activeRole,
+                              actorName: activeEntry.task.owner,
+                            })
+                          }
+                          className="rounded-xl bg-[#0f2942] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#163a5f]"
+                        >
+                          Accept & Refer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dismissSmartSuggestion({
+                              caseId: activeEntry.caseItem.id,
+                              team: top.team,
+                            })
+                          }
+                          className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Workspace Sub-Tabs */}
                 <div className="mt-5 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
@@ -912,7 +1223,10 @@ export function StaffPortalPage() {
                           <input
                             type="text"
                             value={collabText}
-                            onChange={(e) => setCollabText(e.target.value)}
+                            onChange={(e) => {
+                              setCollabText(e.target.value);
+                              if (collabError) setCollabError('');
+                            }}
                             placeholder="Write an internal coordination note for other teams..."
                             className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                           />
@@ -923,6 +1237,11 @@ export function StaffPortalPage() {
                             Post Note
                           </button>
                         </div>
+                        {collabError && (
+                          <p className="text-[11px] font-medium text-rose-600" role="alert">
+                            {collabError}
+                          </p>
+                        )}
                       </form>
                     </div>
 
@@ -968,32 +1287,42 @@ export function StaffPortalPage() {
                           ))}
                         </ul>
                       )}
-                      <form onSubmit={handleAddActionItem} className="mt-3 grid gap-2 sm:grid-cols-12">
-                        <input
-                          type="text"
-                          value={newActionTitle}
-                          onChange={(e) => setNewActionTitle(e.target.value)}
-                          placeholder="Add shared action item..."
-                          className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-6"
-                        />
-                        <select
-                          aria-label="Action item team"
-                          value={newActionTeam}
-                          onChange={(e) => setNewActionTeam(e.target.value)}
-                          className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-4"
-                        >
-                          {activeEntry.caseItem.tasks.map((t) => (
-                            <option key={t.id} value={t.team}>
-                              {t.team}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="submit"
-                          className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 sm:col-span-2"
-                        >
-                          Add
-                        </button>
+                      <form onSubmit={handleAddActionItem} className="mt-3 space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <input
+                            type="text"
+                            value={newActionTitle}
+                            onChange={(e) => {
+                              setNewActionTitle(e.target.value);
+                              if (actionItemError) setActionItemError('');
+                            }}
+                            placeholder="Add shared action item..."
+                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-6"
+                          />
+                          <select
+                            aria-label="Action item team"
+                            value={newActionTeam}
+                            onChange={(e) => setNewActionTeam(e.target.value)}
+                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-4"
+                          >
+                            {activeEntry.caseItem.tasks.map((t) => (
+                              <option key={t.id} value={t.team}>
+                                {t.team}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="submit"
+                            className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 sm:col-span-2"
+                          >
+                            Add
+                          </button>
+                        </div>
+                        {actionItemError && (
+                          <p className="text-[11px] font-medium text-rose-600" role="alert">
+                            {actionItemError}
+                          </p>
+                        )}
                       </form>
                     </div>
 
@@ -1212,39 +1541,52 @@ export function StaffPortalPage() {
                         </ul>
                       )}
 
-                      <form onSubmit={handleScheduleFollowUp} className="grid gap-2 sm:grid-cols-12">
-                        <input
-                          type="date"
-                          aria-label="Follow-up date"
-                          value={followUpDate}
-                          onChange={(e) => setFollowUpDate(e.target.value)}
-                          className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-3"
-                        />
-                        <select
-                          aria-label="Follow-up department"
-                          value={followUpDept}
-                          onChange={(e) => setFollowUpDept(e.target.value)}
-                          className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-4"
-                        >
-                          {activeEntry.caseItem.tasks.map((t) => (
-                            <option key={t.id} value={t.team}>
-                              {t.team}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="text"
-                          value={followUpNote}
-                          onChange={(e) => setFollowUpNote(e.target.value)}
-                          placeholder="Follow-up goal..."
-                          className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-3"
-                        />
-                        <button
-                          type="submit"
-                          className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 sm:col-span-2"
-                        >
-                          Schedule
-                        </button>
+                      <form onSubmit={handleScheduleFollowUp} className="space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <input
+                            type="date"
+                            aria-label="Follow-up date"
+                            value={followUpDate}
+                            onChange={(e) => {
+                              setFollowUpDate(e.target.value);
+                              if (followUpError) setFollowUpError('');
+                            }}
+                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-3"
+                          />
+                          <select
+                            aria-label="Follow-up department"
+                            value={followUpDept}
+                            onChange={(e) => setFollowUpDept(e.target.value)}
+                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-4"
+                          >
+                            {activeEntry.caseItem.tasks.map((t) => (
+                              <option key={t.id} value={t.team}>
+                                {t.team}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={followUpNote}
+                            onChange={(e) => {
+                              setFollowUpNote(e.target.value);
+                              if (followUpError) setFollowUpError('');
+                            }}
+                            placeholder="Follow-up goal..."
+                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-3"
+                          />
+                          <button
+                            type="submit"
+                            className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 sm:col-span-2"
+                          >
+                            Schedule
+                          </button>
+                        </div>
+                        {followUpError && (
+                          <p className="text-[11px] font-medium text-rose-600" role="alert">
+                            {followUpError}
+                          </p>
+                        )}
                       </form>
                     </div>
                   </div>

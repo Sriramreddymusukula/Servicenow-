@@ -12,6 +12,7 @@ import {
   computeSmartPriority,
   getNextCaseId,
   isConfidentialTeam,
+  isTaskOverdue,
 } from '../utils/caseHelpers';
 
 const STORAGE_KEYS = {
@@ -47,6 +48,7 @@ export function UniConnectProvider({ children }) {
     loadFromStorage(STORAGE_KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS)
   );
   const [toasts, setToasts] = useState([]);
+  const [guidedDemoStep, setGuidedDemoStep] = useState(null);
 
   useEffect(() => {
     try {
@@ -86,6 +88,85 @@ export function UniConnectProvider({ children }) {
       // ignore
     }
   }, [notifications]);
+
+  // Automatic SLA overdue escalation check on mount (#7 / #12)
+  useEffect(() => {
+    const now = new Date().toISOString();
+    const generatedAlerts = [];
+    let anyEscalated = false;
+
+    setCases((prev) =>
+      prev.map((c) => {
+        const newlyOverdue = (c.tasks || []).filter(
+          (t) => isTaskOverdue(t) && !t.escalated
+        );
+        if (newlyOverdue.length === 0) return c;
+        anyEscalated = true;
+
+        const overdueIds = new Set(newlyOverdue.map((t) => t.id));
+        const updatedTasks = c.tasks.map((t) =>
+          overdueIds.has(t.id)
+            ? {
+                ...t,
+                escalated: true,
+                escalationReason: 'Auto-flagged overdue: exceeded expected SLA response deadline.',
+              }
+            : t
+        );
+
+        const newTimelineEntries = newlyOverdue.map((t, idx) => {
+          generatedAlerts.push({
+            audience: 'staff',
+            targetTeam: t.team,
+            caseId: c.id,
+            message: `Auto-Escalation on ${c.id}: ${t.team} task exceeded SLA deadline.`,
+          });
+          if (c.coordinatorTeam && c.coordinatorTeam !== t.team) {
+            generatedAlerts.push({
+              audience: 'staff',
+              targetTeam: c.coordinatorTeam,
+              caseId: c.id,
+              message: `Coordinator Alert (${c.coordinator}): ${t.team} task on ${c.id} is overdue.`,
+            });
+          }
+          generatedAlerts.push({
+            audience: 'admin',
+            caseId: c.id,
+            message: `Auto-escalation: ${c.id} (${t.team}) exceeded SLA deadline.`,
+          });
+
+          return {
+            id: `tl-auto-esc-${Date.now()}-${idx}`,
+            timestamp: now,
+            actorTeam: 'System',
+            actorName: 'UniConnect SLA Monitor',
+            title: `Auto-escalated overdue ${t.team} task to Coordinator`,
+            note: `Task owned by ${t.owner} passed its SLA deadline and alerted ${c.coordinator} (${c.coordinatorTeam}).`,
+            status: c.overallStatus,
+            isSensitiveCounselling: false,
+          };
+        });
+
+        return {
+          ...c,
+          tasks: updatedTasks,
+          timeline: [...c.timeline, ...newTimelineEntries],
+        };
+      })
+    );
+
+    if (anyEscalated && generatedAlerts.length > 0) {
+      setNotifications((prev) => [
+        ...generatedAlerts.map((n, idx) => ({
+          id: `notif-esc-${Date.now()}-${idx}`,
+          timestamp: now,
+          read: false,
+          ...n,
+        })),
+        ...prev,
+      ]);
+    }
+  }, []);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -141,16 +222,22 @@ export function UniConnectProvider({ children }) {
     [addToast]
   );
 
-  // 1. Submit Concern + Smart Case Priority + Smart Staff Assignment + Dedicated Coordinator
+  // 1. Submit Concern + Smart Case Priority + Self-Harm Crisis Routing + Smart Staff Assignment
   const submitConcern = useCallback(
-    ({ categories, description, urgency }) => {
+    ({ categories, description, urgency, consentMap = {} }) => {
       if (!currentUser) return null;
 
       const now = new Date().toISOString();
       const caseId = getNextCaseId(cases);
       const smart = computeSmartPriority(categories, urgency, description);
 
-      const tasks = categories.map((categoryName, idx) => {
+      // Self-harm / crisis keywords immediately add Safeguarding & Crisis (#8)
+      const finalCategories =
+        smart.isCrisis && !categories.includes('Safeguarding & Crisis')
+          ? ['Safeguarding & Crisis', ...categories]
+          : [...categories];
+
+      const tasks = finalCategories.map((categoryName, idx) => {
         const meta = CATEGORIES.find((c) => c.id === categoryName);
         const teamName = meta ? meta.team : categoryName;
         const assignment = autoAssignEmployee(teamName, cases);
@@ -169,8 +256,15 @@ export function UniConnectProvider({ children }) {
           estimatedHours: slaHours,
           firstResponseHours: null,
           slaDeadline: deadline,
-          escalated: false,
-          lastUpdate: `Auto-assigned to ${assignment.owner} (${assignment.ownerRole}) based on lowest active workload (${assignment.activeLoad} open).`,
+          escalated: Boolean(smart.isCrisis && teamName === 'Safeguarding & Crisis'),
+          escalationReason:
+            smart.isCrisis && teamName === 'Safeguarding & Crisis'
+              ? 'Urgent distress/self-harm keywords detected — immediate human safeguarding review.'
+              : undefined,
+          lastUpdate:
+            smart.isCrisis && teamName === 'Safeguarding & Crisis'
+              ? `URGENT: Auto-routed to ${assignment.owner} (${assignment.ownerRole}) for immediate human outreach.`
+              : `Auto-assigned to ${assignment.owner} (${assignment.ownerRole}) based on lowest active workload (${assignment.activeLoad} open).`,
           confidentialNotes: meta?.isConfidential
             ? `Initial confidential intake pending review by ${assignment.owner}.`
             : undefined,
@@ -186,6 +280,49 @@ export function UniConnectProvider({ children }) {
       const teamNames = tasks.map((t) => t.team).join(', ');
       const nextExpectedUpdate = computeDefaultNextUpdate(tasks, now);
 
+      const initialConsentMap = {};
+      tasks.forEach((t) => {
+        initialConsentMap[t.team] = consentMap[t.team] || 'full';
+      });
+
+      const timelineEntries = [
+        {
+          id: `tl-${Date.now()}-1`,
+          timestamp: now,
+          actorTeam: 'Student',
+          actorName: currentUser.name,
+          title: 'Concern submitted (told story once)',
+          note: `Submitted ${finalCategories.length} connected ${
+            finalCategories.length === 1 ? 'concern' : 'concerns'
+          }: ${finalCategories.join(', ')}.`,
+          status: 'Submitted',
+          isSensitiveCounselling: false,
+        },
+        {
+          id: `tl-${Date.now()}-2`,
+          timestamp: new Date(Date.now() + 1000).toISOString(),
+          actorTeam: 'System',
+          actorName: 'UniConnect Automation',
+          title: `Parallel routing across ${tasks.length} of ${CATEGORIES.length} departments (${smart.priority} Priority)`,
+          note: `Coordinator: ${coordinator} (${coordinatorTeam}). Assigned simultaneously to ${teamNames} under Case ${caseId}.`,
+          status: 'Assigned',
+          isSensitiveCounselling: false,
+        },
+      ];
+
+      if (smart.isCrisis) {
+        timelineEntries.push({
+          id: `tl-${Date.now()}-3`,
+          timestamp: new Date(Date.now() + 1500).toISOString(),
+          actorTeam: 'System',
+          actorName: 'UniConnect Crisis Safety',
+          title: 'Immediate Safeguarding & Crisis routing triggered',
+          note: 'Urgent wellbeing language detected — routed straight to a human Safeguarding specialist at High Priority.',
+          status: 'Assigned',
+          isSensitiveCounselling: false,
+        });
+      }
+
       const newCase = {
         id: caseId,
         studentId: currentUser.id,
@@ -193,17 +330,25 @@ export function UniConnectProvider({ children }) {
         studentProgram: currentUser.program,
         coordinator,
         coordinatorTeam,
-        categories,
+        categories: finalCategories,
         description: description.trim(),
-        urgency,
+        urgency: smart.isCrisis ? 'High' : urgency,
         priority: smart.priority,
         suggestedPriority: smart.priority,
         priorityReason: smart.reason,
+        hasCrisisFlag: Boolean(smart.isCrisis),
+        consentMap: initialConsentMap,
+        aiSummary: null,
+        dismissedSuggestions: [],
         overallStatus,
         createdAt: now,
         updatedAt: now,
         resolvedAt: null,
-        estimatedResolutionText: computeEstimatedResolution(categories, smart.priority, tasks),
+        estimatedResolutionText: computeEstimatedResolution(
+          finalCategories,
+          smart.priority,
+          tasks
+        ),
         nextExpectedUpdate,
         tasks,
         referrals: [],
@@ -212,30 +357,7 @@ export function UniConnectProvider({ children }) {
         followUps: [],
         sensitiveAuditLog: [],
         feedback: null,
-        timeline: [
-          {
-            id: `tl-${Date.now()}-1`,
-            timestamp: now,
-            actorTeam: 'Student',
-            actorName: currentUser.name,
-            title: 'Concern submitted (told story once)',
-            note: `Submitted ${categories.length} connected ${
-              categories.length === 1 ? 'concern' : 'concerns'
-            }: ${categories.join(', ')}.`,
-            status: 'Submitted',
-            isSensitiveCounselling: false,
-          },
-          {
-            id: `tl-${Date.now()}-2`,
-            timestamp: new Date(Date.now() + 1000).toISOString(),
-            actorTeam: 'System',
-            actorName: 'UniConnect Automation',
-            title: `Parallel routing across ${tasks.length} of ${CATEGORIES.length} departments (${smart.priority} Priority)`,
-            note: `Coordinator: ${coordinator} (${coordinatorTeam}). Assigned simultaneously to ${teamNames} under Case ${caseId}.`,
-            status: 'Assigned',
-            isSensitiveCounselling: false,
-          },
-        ],
+        timeline: timelineEntries,
       };
 
       setCases((prev) => [newCase, ...prev]);
@@ -245,7 +367,9 @@ export function UniConnectProvider({ children }) {
         audience: 'student',
         studentId: currentUser.id,
         caseId,
-        message: `Case ${caseId} (${smart.priority} Priority) created and assigned to ${teamNames}.`,
+        message: smart.isCrisis
+          ? `Urgent Care Active on ${caseId}: A human specialist from Safeguarding & Crisis is prioritizing your request.`
+          : `Case ${caseId} (${smart.priority} Priority) created and assigned to ${teamNames}.`,
       });
 
       // Notify Assigned Staff Departments
@@ -254,16 +378,29 @@ export function UniConnectProvider({ children }) {
           audience: 'staff',
           targetTeam: t.team,
           caseId,
-          message: `New ${smart.priority}-priority task on ${caseId} assigned to ${t.owner}.`,
+          message:
+            smart.isCrisis && t.team === 'Safeguarding & Crisis'
+              ? `URGENT CRISIS ROUTE on ${caseId}: Immediate human outreach required (${t.owner}).`
+              : `New ${smart.priority}-priority task on ${caseId} assigned to ${t.owner}.`,
         });
       });
 
+      if (smart.isCrisis) {
+        pushNotification({
+          audience: 'admin',
+          caseId,
+          message: `Crisis safety auto-route triggered on ${caseId} to Safeguarding & Crisis.`,
+        });
+      }
+
       addToast(
-        `Case ${caseId} (${smart.priority} Priority) routed to ${tasks.length} ${
-          tasks.length === 1 ? 'department' : 'departments'
-        }.`,
-        'success',
-        'Case Created'
+        smart.isCrisis
+          ? `Urgent care activated on ${caseId} — routed immediately to Safeguarding & Crisis.`
+          : `Case ${caseId} (${smart.priority} Priority) routed to ${tasks.length} ${
+              tasks.length === 1 ? 'department' : 'departments'
+            }.`,
+        smart.isCrisis ? 'error' : 'success',
+        smart.isCrisis ? 'Urgent Support Routed' : 'Case Created'
       );
 
       return newCase;
@@ -277,11 +414,17 @@ export function UniConnectProvider({ children }) {
       const now = new Date().toISOString();
       setCases((prev) =>
         prev.map((c) => {
-          if (c.id !== caseId || c.priority === newPriority) return c;
+          const currentPriority = c.priority || c.urgency;
+          if (c.id !== caseId || currentPriority === newPriority) return c;
           return {
             ...c,
             priority: newPriority,
             updatedAt: now,
+            estimatedResolutionText: computeEstimatedResolution(
+              c.categories,
+              newPriority,
+              c.tasks
+            ),
             timeline: [
               ...c.timeline,
               {
@@ -290,7 +433,7 @@ export function UniConnectProvider({ children }) {
                 actorTeam: actorRole,
                 actorName: actorName || actorRole,
                 title: `Priority changed to ${newPriority}`,
-                note: `${actorRole} manually adjusted case priority from ${c.priority} to ${newPriority}.`,
+                note: `${actorRole} manually adjusted case priority from ${currentPriority} to ${newPriority}.`,
                 status: c.overallStatus,
                 isSensitiveCounselling: false,
               },
@@ -569,18 +712,20 @@ export function UniConnectProvider({ children }) {
 
           let updatedTasks = c.tasks;
           let updatedCategories = c.categories;
+          const deptMeta = CATEGORIES.find((cat) => cat.team === receivingTeam);
+          let actorDisplayName = actorName || deptMeta?.defaultOwner || receivingTeam;
           let timelineTitle = `${receivingTeam} declined referral`;
           let timelineNote =
             (decisionReason || '').trim() ||
             `Referral declined by ${receivingTeam}.`;
 
           if (decision === 'Accepted') {
-            const meta = CATEGORIES.find((cat) => cat.team === receivingTeam);
             const assignment = autoAssignEmployee(receivingTeam, prev);
-            const slaHours = meta ? meta.estimatedHours : 48;
+            actorDisplayName = actorName || assignment.owner;
+            const slaHours = deptMeta ? deptMeta.estimatedHours : 48;
             const newTask = {
               id: `${caseId}-task-${Date.now()}`,
-              category: meta?.id || receivingTeam,
+              category: deptMeta?.id || receivingTeam,
               team: receivingTeam,
               owner: assignment.owner,
               ownerRole: assignment.ownerRole,
@@ -590,7 +735,7 @@ export function UniConnectProvider({ children }) {
               slaDeadline: new Date(Date.now() + slaHours * 60 * 60 * 1000).toISOString(),
               escalated: false,
               lastUpdate: `Accepted warm referral from ${referringTeam}; auto-assigned to ${assignment.owner} (${assignment.ownerRole}).`,
-              confidentialNotes: meta?.isConfidential
+              confidentialNotes: deptMeta?.isConfidential
                 ? `Accepted warm referral from ${referringTeam}.`
                 : undefined,
               updatedAt: now,
@@ -629,7 +774,7 @@ export function UniConnectProvider({ children }) {
                 id: `tl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 timestamp: now,
                 actorTeam: receivingTeam,
-                actorName: actorName || receivingTeam,
+                actorName: actorDisplayName,
                 title: timelineTitle,
                 note: timelineNote,
                 status: decision === 'Accepted' ? 'Assigned' : c.overallStatus,
@@ -1135,11 +1280,198 @@ export function UniConnectProvider({ children }) {
     );
   }, []);
 
+  // "While You Wait": 1-click Peer Mentor Bridge Connection (Innovation #1)
+  const connectPeerMentorNow = useCallback(
+    ({ caseId }) => {
+      const now = new Date().toISOString();
+      const teamName = 'Peer Mentorship & Wellbeing';
+      const meta = CATEGORIES.find((c) => c.team === teamName);
+      let connected = false;
+      let assignedMentor = meta?.defaultOwner || 'Noah Alvarez';
+
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== caseId) return c;
+          if (c.tasks.some((t) => t.team === teamName)) return c;
+          connected = true;
+          const assignment = autoAssignEmployee(teamName, prev);
+          assignedMentor = assignment.owner;
+          const slaHours = meta?.estimatedHours || 16;
+
+          const peerTask = {
+            id: `${caseId}-peer-${Date.now()}`,
+            category: teamName,
+            team: teamName,
+            owner: assignment.owner,
+            ownerRole: assignment.ownerRole,
+            status: 'Assigned',
+            estimatedHours: slaHours,
+            firstResponseHours: null,
+            slaDeadline: new Date(Date.now() + slaHours * 60 * 60 * 1000).toISOString(),
+            escalated: false,
+            lastUpdate: `While-you-wait peer bridge activated — ${assignment.owner} will reach out within 16 hours.`,
+            updatedAt: now,
+          };
+
+          const updatedTasks = [...c.tasks, peerTask];
+          const updatedCategories = c.categories.includes(teamName)
+            ? c.categories
+            : [...c.categories, teamName];
+
+          return {
+            ...c,
+            categories: updatedCategories,
+            tasks: updatedTasks,
+            consentMap: { ...(c.consentMap || {}), [teamName]: 'summary' },
+            overallStatus: computeOverallStatus(updatedTasks),
+            updatedAt: now,
+            timeline: [
+              ...c.timeline,
+              {
+                id: `tl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                timestamp: now,
+                actorTeam: 'Student',
+                actorName: c.studentName,
+                title: 'Requested while-you-wait Peer Mentor check-in',
+                note: `Connected ${assignedMentor} (${teamName}) for an interim check-in while specialist tasks proceed.`,
+                status: 'Assigned',
+                isSensitiveCounselling: false,
+              },
+            ],
+          };
+        })
+      );
+
+      if (connected) {
+        pushNotification({
+          audience: 'staff',
+          targetTeam: teamName,
+          caseId,
+          message: `While-You-Wait Peer Bridge requested on ${caseId} (${assignedMentor}).`,
+        });
+        addToast(
+          `${assignedMentor} (${teamName}) connected for an interim check-in.`,
+          'success',
+          'Peer Mentor Connected'
+        );
+      }
+    },
+    [addToast, pushNotification]
+  );
+
+  // Student Consent Panel (Innovation #3)
+  const updateStudentConsent = useCallback(
+    ({ caseId, team, level }) => {
+      const now = new Date().toISOString();
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== caseId) return c;
+          return {
+            ...c,
+            updatedAt: now,
+            consentMap: { ...(c.consentMap || {}), [team]: level },
+            timeline: [
+              ...c.timeline,
+              {
+                id: `tl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                timestamp: now,
+                actorTeam: 'Student',
+                actorName: c.studentName,
+                title: `Updated visibility consent for ${team}`,
+                note: `Student set ${team} story visibility to "${
+                  level === 'full' ? 'Full Story' : 'Summary Only'
+                }".`,
+                status: c.overallStatus,
+                isSensitiveCounselling: false,
+              },
+            ],
+          };
+        })
+      );
+      addToast(
+        `${team} visibility set to ${level === 'full' ? 'Full Story' : 'Summary Only'}.`,
+        'info',
+        'Consent Updated'
+      );
+    },
+    [addToast]
+  );
+
+  // Human-Confirmed AI Case Handoff Summary (Innovation #2)
+  const saveAiSummary = useCallback(
+    ({ caseId, summaryText, actorRole, confirmedBy }) => {
+      const clean = (summaryText || '').trim();
+      if (!clean) return;
+      const now = new Date().toISOString();
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== caseId) return c;
+          return {
+            ...c,
+            updatedAt: now,
+            aiSummary: {
+              text: clean,
+              confirmed: true,
+              confirmedBy: confirmedBy || actorRole,
+              confirmedAt: now,
+            },
+            timeline: [
+              ...c.timeline,
+              {
+                id: `tl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                timestamp: now,
+                actorTeam: actorRole,
+                actorName: confirmedBy || actorRole,
+                title: 'Confirmed AI handoff summary',
+                note: 'Staff reviewed and confirmed shared cross-department handoff summary.',
+                status: c.overallStatus,
+                isSensitiveCounselling: false,
+              },
+            ],
+          };
+        })
+      );
+      addToast(`AI handoff summary confirmed for ${caseId}.`, 'success', 'Summary Saved');
+    },
+    [addToast]
+  );
+
+  // Dismiss Smart Referral Suggestion (Innovation #5)
+  const dismissSmartSuggestion = useCallback(({ caseId, team }) => {
+    setCases((prev) =>
+      prev.map((c) => {
+        if (c.id !== caseId) return c;
+        const existing = c.dismissedSuggestions || [];
+        if (existing.includes(team)) return c;
+        return { ...c, dismissedSuggestions: [...existing, team] };
+      })
+    );
+  }, []);
+
+  // Guided Pitch Demo Mode (UX #13)
+  const startGuidedDemo = useCallback(() => {
+    setCases(INITIAL_CASES);
+    setNotifications(INITIAL_NOTIFICATIONS);
+    setCurrentUser({
+      id: 'STU-2026-104',
+      name: 'Maya Lin',
+      program: 'B.Sc. Computer Science',
+    });
+    setActiveRole('Student');
+    setGuidedDemoStep(0);
+    addToast('Guided Pitch Demo started as Maya Lin (STU-2026-104).', 'info', 'Guided Demo');
+  }, [addToast]);
+
+  const stopGuidedDemo = useCallback(() => {
+    setGuidedDemoStep(null);
+  }, []);
+
   const resetDemoData = useCallback(() => {
     setCases(INITIAL_CASES);
     setNotifications(INITIAL_NOTIFICATIONS);
     setCurrentUser(null);
     setActiveRole('Student');
+    setGuidedDemoStep(null);
     localStorage.removeItem(STORAGE_KEYS.USER);
     localStorage.setItem(STORAGE_KEYS.CASES, JSON.stringify(INITIAL_CASES));
     localStorage.setItem(
@@ -1183,6 +1515,10 @@ export function UniConnectProvider({ children }) {
     studentNotifications,
     activeNotifications,
     toasts,
+    guidedDemoStep,
+    setGuidedDemoStep,
+    startGuidedDemo,
+    stopGuidedDemo,
     signInStudent,
     signOut,
     switchRole,
@@ -1190,6 +1526,10 @@ export function UniConnectProvider({ children }) {
     updateCasePriority,
     updateDepartmentTask,
     logSensitiveAccess,
+    connectPeerMentorNow,
+    updateStudentConsent,
+    saveAiSummary,
+    dismissSmartSuggestion,
     initiateReferral,
     respondToReferral,
     addCollaborationMessage,
