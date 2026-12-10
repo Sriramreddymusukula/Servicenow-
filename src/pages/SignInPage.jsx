@@ -1,0 +1,193 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Clock,
+  Layers,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react';
+import { useUniConnect } from '../context/UniConnectContext';
+
+export function SignInPage() {
+  const { signInStudent } = useUniConnect();
+  const navigate = useNavigate();
+
+  const [name, setName] = useState('');
+  const [studentId, setStudentId] = useState('');
+  const [program, setProgram] = useState('');
+  const [error, setError] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (!studentId.trim()) {
+      setError('Please enter your student ID (e.g., STU-2026-801).');
+      return;
+    }
+    setError('');
+    signInStudent({ name, id: studentId, program });
+    navigate('/welcome');
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+      <div className="grid items-start gap-8 lg:grid-cols-12">
+        {/* Left: Overview & 3-Step Workflow */}
+        <div className="space-y-6 lg:col-span-7">
+          <div className="rounded-3xl bg-gradient-to-br from-[#0f2942] via-[#163a5f] to-[#0d9488] p-7 text-white shadow-lg sm:p-9">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
+              <ShieldCheck className="h-3.5 w-3.5 text-teal-300" />
+              Unified University Student Support
+            </div>
+            <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              One Student. One Case.
+              <br />
+              Every Support Team Connected.
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-200 sm:text-base">
+              Share your situation once. UniConnect creates one unified case across
+              all 12 university support departments, auto-assigns available
+              specialists, and keeps every update transparent and private.
+            </p>
+          </div>
+
+          {/* 3-Step Clarity Cards */}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#0f2942]">
+                <Layers className="h-4 w-4" />
+              </div>
+              <h2 className="mt-3 font-display text-sm font-semibold text-slate-900">
+                1. Tell Your Story Once
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Select any combination of concerns across 12 university departments
+                under one Case ID.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                <UserCheck className="h-4 w-4" />
+              </div>
+              <h2 className="mt-3 font-display text-sm font-semibold text-slate-900">
+                2. Auto-Assigned Staff
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Each selected department automatically assigns its least-loaded
+                specialist immediately.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <Clock className="h-4 w-4" />
+              </div>
+              <h2 className="mt-3 font-display text-sm font-semibold text-slate-900">
+                3. Track Every Answer
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                See who is handling your case, estimated resolution time, and live
+                cross-team progress.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Student Sign-In Form */}
+        <div className="lg:col-span-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex items-center gap-2 text-teal-700">
+              <Sparkles className="h-4 w-4" />
+              <span className="text-xs font-semibold uppercase tracking-wider">
+                Student Portal Access
+              </span>
+            </div>
+            <h2 className="mt-2 font-display text-xl font-bold text-slate-900">
+              Sign in to UniConnect
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Enter your name and student ID to access your personal support portal.
+            </p>
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+                >
+                  {error}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="student-name"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  Full Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="student-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g., Jordan Patel"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="student-id"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  Student ID <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="student-id"
+                  type="text"
+                  value={studentId}
+                  onChange={(e) => setStudentId(e.target.value)}
+                  placeholder="e.g., STU-2026-801"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="student-program"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  Program / Major{' '}
+                  <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  id="student-program"
+                  type="text"
+                  value={program}
+                  onChange={(e) => setProgram(e.target.value)}
+                  placeholder="e.g., B.A. Psychology"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f2942] px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#163a5f]"
+              >
+                <span>Continue to UniConnect</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
