@@ -8,27 +8,40 @@
 
 ## 1. The Problem UniConnect Solves
 
-In a mid-sized university with **12 separate support departments**, rising mental-health referrals (+40%), and long appointment waits (~3 weeks), a single student often faces multiple connected problems at once (for example: dropping exam marks + tuition/financial crisis + severe mental stress).
+In a mid-sized university with **12 separate support departments**, rising mental-health referrals (+40%), and long appointment waits (~3 weeks), a single student often faces multiple connected problems at once (e.g., dropping exam marks + tuition/financial crisis + severe mental stress).
 
-Without a joined-up system, students face three major breakdowns:
-1. **Fragmented Departments & Systems**: Students must visit different offices for academic, financial, housing, and wellbeing issues.
-2. **Repeating the Same Story**: Every office asks the student to explain their entire situation from scratch.
-3. **No Inter-Department Communication**: Academic advisors don't know about financial holds; counsellors don't see academic extensions; and students have no clear answers to:
+Without a joined-up system, students encounter:
+1. **Fragmented Departments & Systems** — visiting different offices for academic, financial, housing, and wellbeing issues.
+2. **Repeating the Same Story** — re-explaining the entire situation at every new desk.
+3. **No Inter-Department Communication** — leaving students without clear answers to:
    - *Who is handling my problem?*
    - *How much time will it take?*
    - *Will my problem be resolved or not?*
 
 ---
 
-## 2. How UniConnect Works (Core Solution)
+## 2. All 15 Implemented Core Features
 
-### Tell Your Story Once → One Unified Case (`UC-XXXX`)
-A student signs in with their name and Student ID, selects any $N$ challenges they are facing across the **12 university departments** (organized into 4 simple sections), and describes their situation **once**. UniConnect automatically creates a single Case ID (e.g., `UC-1007`) and coordinates every relevant team in parallel.
+1. **Smart Case Priority** — Automatically analyzes selected categories, urgency, and concern text to suggest `Low`, `Medium`, or `High` priority; staff can manually override priority with Case History logging.
+2. **Smart Staff Assignment** — Each of the 12 departments maintains a specialist roster; UniConnect automatically assigns each task to the specialist with the fewest active open cases (`autoAssignEmployee`).
+3. **Dedicated Case Coordinator** — Every unified case assigns one Coordinator who monitors all involved teams, receives escalation alerts, and tracks overall progress.
+4. **Shared Collaboration Workspace** — Staff exchange internal messages, `@mention` other departments (triggering staff alerts), and manage shared cross-team action items inside the same Case ID.
+5. **Warm Referral Workflow** — Any team can refer a case to another department under the same Case ID with a reason; the receiving team sees an **Incoming Warm Referrals** banner and can **Accept** (auto-assigns specialist) or **Reject** with a reason.
+6. **Student Progress Tracker** — Displays Case ID, assigned departments, completion progress bar, and a live checklist (`Concern Submitted` → department task statuses → `Follow-up`).
+7. **Next Expected Update** — Shows students when the next update is expected and from which department, with delayed-update alerts editable by staff.
+8. **Privacy-Aware Information Sharing & Audit Log** — Sensitive clinical notes inside *Mental Health & Counselling*, *Campus Health Clinic*, and *Safeguarding & Crisis* are restricted to authorized clinical staff, redacted in other timelines, and tracked via `sensitiveAuditLog` when accessed or modified.
+9. **Department Performance Analytics** — Admin dashboard displays total received, pending, resolved, average response time, average resolution time, satisfaction rating, a Recharts 12-department bar chart, and a full 12-department metrics table.
+10. **Bottleneck Detection** — Automatically detects departments with high pending workloads or overdue tasks and raises **Bottleneck Detection** & **Workload Warning** badges.
+11. **Student Feedback System** — On resolved cases, students can rate support (1–5 stars), indicate whether their concern was addressed, leave comments, or click **Request Further Assistance** to reopen the case.
+12. **Case Escalation** — Tracks SLA response deadlines, highlights overdue/escalated tasks, lets staff escalate delays, and alerts the assigned specialist, Coordinator, and Admin.
+13. **Notification System** — Role-scoped navbar bell & toast alerts for **Students** (submissions, assignments, referrals, status updates, delays, follow-ups), **Staff** (new tasks, incoming referrals, `@mentions`, escalations), and **Admin** (bottleneck/escalation alerts).
+14. **Case History** — Complete chronological timeline of submissions, assignments, priority overrides, referrals, collaboration notes, escalations, follow-ups, and feedback.
+15. **Follow-up Management** — Coordinators/staff schedule follow-up dates, assign follow-up teams, record follow-up outcomes, and reopen cases when further help is needed.
 
-### Workload-Balanced Employee Auto-Assignment
-Inside each of the 12 departments is a roster of named specialists. When a concern is submitted (or another team is looped in), `autoAssignEmployee()` checks active open tasks in that department and automatically assigns the specialist with the **lowest current workload**—showing a live assignment preview before submission.
+---
 
-### The 12 Connected University Departments
+## 3. The 12 Connected University Departments
+
 | Group | Departments |
 | :--- | :--- |
 | **Academic & Exams** | Academic Advising, Exams & Deferrals, Career & Placement |
@@ -36,51 +49,27 @@ Inside each of the 12 departments is a roster of named specialists. When a conce
 | **Health & Wellbeing** | Mental Health & Counselling *(confidential)*, Campus Health Clinic *(confidential)*, Peer Mentorship & Wellbeing |
 | **Campus Life & Access** | Disability & Accessibility, Residence & Housing, International Student Office, Safeguarding & Crisis *(confidential)* |
 
-### Answering the Student's 3 Key Questions Immediately
-On the **Unified Case Dashboard**, students always see:
-1. **Handled By Whom?** — Primary Case Coordinator + the assigned specialist for each department task.
-2. **How Much Time?** — Estimated resolution timeline + parallel routing speed vs. the 3-week sequential baseline.
-3. **Will It Be Resolved?** — Live overall status (`Submitted` → `Assigned` → `In Progress` → `Resolved`), completion percentage bar, and cross-department timeline.
-
-### Joined-Up Staff Collaboration & "+ Loop In Team"
-- **Shared Case Awareness**: Each department workspace shows a **"Connected Departments on Case (`N` of 12)"** panel so teams know which other offices are involved and what their live status is.
-- **Warm Internal Referrals ("Looping In")**: If one department discovers the student needs another team (e.g., Academic Advising realizes the student needs Financial Aid or Peer Mentorship), staff click **`+ Loop In Team`** directly on the existing Case ID—connecting the new specialist without making the student re-apply or repeat their story.
-- **Privacy by Design**: Sensitive clinical notes entered by *Mental Health & Counselling*, *Campus Health Clinic*, or *Safeguarding & Crisis* are visible only to that team and automatically redacted in other department and Admin timelines.
-
----
-
-## 3. Application Views
-
-1. **Student Portal** (`/signin`, `/welcome`, `/submit`, `/dashboard`, `/progress/:caseId`)
-   - Generic sign-in for any student (`Full Name`, `Student ID`, optional `Program / Major`). Each student sees only their own cases; new students start with a clean empty state.
-   - 4-screen flow: Dynamic Welcome → Submit Your Concern (12 departments in 4 groups + auto-assignment preview) → Unified Case Dashboard → Support Progress Timeline.
-2. **12 Department Staff Workspaces** (`/staff`)
-   - Switch instantly between any of the 12 departments via the top navbar **View** selector.
-   - Filter cases by status, view connected teams, update status/owner/shared action notes, record confidential clinical notes (for clinical teams), or loop in another department.
-3. **Admin Operations Dashboard** (`/admin`)
-   - Campus-wide KPIs: Total Unified Cases, Multi-Department Cases, Resolved Cases, Average Resolution Time, and a **Recharts** bar chart across all **12 departments** with a case inspection modal.
-
 ---
 
 ## 4. Tech Stack & Folder Structure
 
 - **Frontend**: React 18, Vite 6, Tailwind CSS v4, React Router v6, Lucide Icons, Recharts
-- **State & Persistence**: React Context + `localStorage` (`uniconnect_cases_v2`, `uniconnect_notifications_v2`) so changes persist across refreshes (with a navbar reset button to restore sample data)
+- **State & Persistence**: React Context + `localStorage` (`uniconnect_cases_v3`, `uniconnect_notifications_v3`)
 - **Testing**: Vitest + React Testing Library (`jsdom`)
 
 ```text
 src/
-├── __tests__/        # End-to-end integration tests (e2eFlows.test.jsx)
+├── __tests__/        # End-to-end integration tests across all 15 features
 ├── components/       # Navbar, StatusBadge, Timeline, ToastContainer, LoadingSkeleton
-├── context/          # UniConnectContext (state, auto-assignment, loop-in, localStorage)
+├── context/          # UniConnectContext (workflows, referrals, collab, escalation, follow-ups)
 ├── data/             # 12 departments, employee rosters, seeded cases & notifications
 ├── pages/            # SignInPage, WelcomePage, SubmitConcernPage, CaseDashboardPage,
 │                     # SupportProgressPage, StaffPortalPage, AdminDashboardPage
-├── test/             # Vitest + jsdom setup (ResizeObserver mock)
-├── utils/            # autoAssignEmployee, privacy filtering, status & admin metrics
-├── App.jsx           # Routes and role-based guards
-├── index.css         # Tailwind theme & toast animations
-└── main.jsx          # Application entrypoint
+├── test/             # Vitest + jsdom setup
+├── utils/            # Smart priority, autoAssignEmployee, privacy filtering, admin analytics
+├── App.jsx           # Routes and role guards
+├── index.css         # Tailwind theme & animations
+└── main.jsx          # App entrypoint
 ```
 
 ---
