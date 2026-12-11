@@ -27,7 +27,7 @@
   html { background: var(--paper); }
 
   body {
-    min-width: 320px;
+    min-width: 0;
     background: var(--paper);
     color: #263d43;
     font-family: var(--font-sans);
@@ -54,7 +54,6 @@
 }
 
 .app-shell { background: var(--paper); }
-.app-main { isolation: isolate; }
 
 .uniconnect-header {
   position: sticky;
@@ -86,6 +85,19 @@
   border-radius: 8px !important;
   border-color: var(--line) !important;
 }
+.notification-menu { width: min(20rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); }
+
+@media (max-width: 1279px) {
+  .uniconnect-header .notification-menu {
+    position: fixed;
+    top: 4.5rem;
+    right: 1rem;
+    left: 1rem;
+    z-index: 50;
+    width: auto;
+    max-width: none;
+  }
+}
 
 .crisis-bar {
   background: #f7eee8 !important;
@@ -106,10 +118,7 @@
   color: #617174 !important;
 }
 
-.page-shell {
-  color: #33494d;
-  animation: page-arrive .26s ease-out both;
-}
+.page-shell { color: #33494d; animation: page-arrive .26s ease-out both; }
 .page-shell h1 { color: var(--ink); font-weight: 600; line-height: 1.12; }
 .page-shell h2, .page-shell h3 { color: var(--ink); font-weight: 600; }
 .page-shell .text-slate-500, .page-shell .text-slate-400 { color: var(--muted) !important; }
@@ -208,6 +217,14 @@
 .staff-page table, .admin-page table { border-collapse: separate; border-spacing: 0; }
 .admin-page .impact-banner { background: #214451 !important; border-radius: 14px !important; }
 .admin-page .impact-banner h2 { color: #fffefa; }
+.admin-dialog-panel { min-width: 0; overflow-x: hidden; overflow-wrap: anywhere; }
+.admin-analytics-grid, .admin-chart-card, .admin-chart-scroll { min-width: 0; }
+.admin-chart-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.admin-chart-scroll:focus-visible, .admin-table-scroll:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+.admin-chart-content { min-width: 640px; }
+.admin-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.admin-data-table { min-width: 840px; }
+.admin-cases-table { min-width: 960px; }
 
 .toast-enter { animation: slideInToast .22s ease-out forwards; }
 
@@ -216,8 +233,8 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes page-arrive {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -229,4 +246,39 @@
   .signin-page, .welcome-page, .submit-page, .case-page, .progress-page, .staff-page, .admin-page { padding-top: 24px !important; }
   .signin-page .signin-hero { min-height: 0; }
   .signin-page .signin-step { padding: 16px !important; }
+}
+
+@media (max-width: 1023px) {
+  .admin-page .admin-analytics-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-page .admin-chart-card { width: 100%; }
+  .staff-task-queue {
+    max-height: min(55vh, 28rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+  }
+  .staff-task-queue:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+}
+
+@media (max-width: 767px) {
+  .staff-status-filters {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .staff-status-filters > button { min-height: 40px; justify-content: space-between; }
+  .staff-view-toggle { width: 100%; }
+  .staff-view-toggle > button { min-height: 40px; flex: 1; justify-content: center; }
+  .staff-referral-actions { flex-wrap: wrap; }
+  .staff-referral-actions > button { min-height: 40px; }
+}
+
+@media (max-width: 420px) {
+  .submit-page nav[aria-label="Form steps"] { grid-template-columns: 1fr; }
+  .submit-page nav[aria-label="Form steps"] .intake-step { min-width: 0; min-height: 2.5rem; width: 100%; }
+  .submit-page nav[aria-label="Form steps"] .intake-step .truncate {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
 }
