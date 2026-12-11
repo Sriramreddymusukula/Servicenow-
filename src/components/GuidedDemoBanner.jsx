@@ -65,7 +65,7 @@ export function GuidedDemoBanner() {
     <div
       role="region"
       aria-label="Guided pitch demo walkthrough"
-      className="border-b border-teal-300 bg-gradient-to-r from-[#0f2942] to-[#0d9488] text-white"
+      className="guided-banner border-b border-teal-300 bg-gradient-to-r from-[#0f2942] to-[#0d9488] text-white"
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         <div className="flex items-start gap-2.5 text-xs">

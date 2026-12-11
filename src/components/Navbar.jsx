@@ -105,7 +105,7 @@ export function Navbar() {
     activeRole === 'Student' ? Boolean(currentUser) && unreadCount > 0 : unreadCount > 0;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+    <header className="uniconnect-header sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         {/* Brand */}
         <Link
@@ -118,23 +118,23 @@ export function Navbar() {
               ? '/welcome'
               : '/signin'
           }
-          className="flex items-center gap-2.5 shrink-0"
+          className="uniconnect-brand flex items-center gap-2.5 shrink-0"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0f2942] to-[#0d9488] text-white shadow-sm">
+          <div className="uniconnect-brand-mark flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0f2942] to-[#0d9488] text-white shadow-sm">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <span className="font-display text-lg font-bold tracking-tight text-[#0f2942]">
+            <span className="uniconnect-brand-name font-display text-lg font-bold tracking-tight text-[#0f2942]">
               UniConnect
             </span>
-            <span className="hidden text-[11px] font-medium text-teal-700 xl:block">
+            <span className="uniconnect-brand-tagline hidden text-[11px] font-medium text-teal-700 xl:block">
               One Student. One Case. Every Support Team Connected.
             </span>
           </div>
         </Link>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 xl:flex">
           {activeRole === 'Student' && currentUser && (
             <>
               {studentNavLinks.map((item) => {
@@ -179,7 +179,7 @@ export function Navbar() {
         {/* Right Controls */}
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Role Switcher */}
-          <div className="hidden items-center gap-1.5 sm:flex">
+          <div className="hidden items-center gap-1.5 xl:flex">
             <label htmlFor="role-switcher" className="text-xs font-medium text-slate-500">
               View:
             </label>
@@ -270,7 +270,7 @@ export function Navbar() {
 
           {/* Current User Badge / Sign In */}
           {currentUser ? (
-            <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 md:flex">
+            <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 xl:flex">
               <UserCircle2 className="h-4 w-4 text-[#0f2942]" />
               <div className="leading-tight">
                 <p className="text-xs font-semibold text-slate-800">
@@ -291,7 +291,7 @@ export function Navbar() {
           ) : (
             <Link
               to="/signin"
-              className="hidden rounded-lg bg-[#0f2942] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#163a5f] md:inline-flex"
+              className="hidden rounded-lg bg-[#0f2942] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#163a5f] xl:inline-flex"
             >
               Student Sign In
             </Link>
@@ -304,7 +304,7 @@ export function Navbar() {
               startGuidedDemo();
               navigate('/welcome');
             }}
-            className="hidden items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-teal-600 lg:inline-flex"
+            className="hidden items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-teal-600 xl:inline-flex"
             title="Start 4-step Guided Pitch Demo"
           >
             <PlayCircle className="h-3.5 w-3.5" />
@@ -318,7 +318,7 @@ export function Navbar() {
               resetDemoData();
               navigate('/signin');
             }}
-            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 lg:flex"
+            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 xl:flex"
             title="Reset demo data"
             aria-label="Reset demo data"
           >
@@ -329,7 +329,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 md:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 xl:hidden"
             aria-label="Toggle menu"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -339,7 +339,7 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 md:hidden">
+        <div className="border-t border-slate-200 bg-white px-4 py-4 xl:hidden">
           <div className="space-y-3">
             <div>
               <label

@@ -43,11 +43,11 @@ function HomeRedirect() {
 
 function AppShell() {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
+    <div className="app-shell flex min-h-screen flex-col bg-slate-50">
       <Navbar />
       <CrisisSupportBar />
       <GuidedDemoBanner />
-      <main className="flex-1">
+      <main className="app-main flex-1">
         <Routes>
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/signin" element={<SignInPage />} />
@@ -102,7 +102,7 @@ function AppShell() {
           <Route path="*" element={<HomeRedirect />} />
         </Routes>
       </main>
-      <footer className="border-t border-slate-200/80 bg-white py-5 text-center text-xs text-slate-500">
+      <footer className="app-footer border-t border-slate-200/80 bg-white py-5 text-center text-xs text-slate-500">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <span className="font-semibold text-[#0f2942]">UniConnect</span> — One
           Student. One Case. Every Support Team Connected.

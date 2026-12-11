@@ -8,7 +8,7 @@ export function CrisisSupportBar() {
     <div
       role="region"
       aria-label="Urgent crisis support resources"
-      className="border-b border-rose-200/80 bg-rose-50/90 text-rose-950"
+      className="crisis-bar border-b border-rose-200/80 bg-rose-50/90 text-rose-950"
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
