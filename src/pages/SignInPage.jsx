@@ -38,7 +38,7 @@ export function SignInPage() {
     <div className="page-shell signin-page mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
       <div className="grid items-start gap-8 lg:grid-cols-12">
         {/* Left: Overview & 3-Step Workflow */}
-        <div className="space-y-6 lg:col-span-7">
+        <div className="signin-context order-2 space-y-6 lg:order-1 lg:col-span-7">
           <div className="signin-hero rounded-3xl bg-gradient-to-br from-[#0f2942] via-[#163a5f] to-[#0d9488] p-7 text-white shadow-lg sm:p-9">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
               <ShieldCheck className="h-3.5 w-3.5 text-teal-300" />
@@ -100,7 +100,7 @@ export function SignInPage() {
         </div>
 
         {/* Right: Student Sign-In Form */}
-        <div className="lg:col-span-5">
+        <div className="signin-entry order-1 lg:order-2 lg:col-span-5">
           <div className="signin-form rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="flex items-center gap-2 text-teal-700">
               <Sparkles className="h-4 w-4" />

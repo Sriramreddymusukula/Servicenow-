@@ -252,7 +252,9 @@ export function SubmitConcernPage() {
                     if (s.num < step) setStep(s.num);
                   }}
                   disabled={s.num > step}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${isCurrent
+                  aria-current={isCurrent ? 'step' : undefined}
+                  aria-label={`Step ${s.num}: ${s.title}${isCurrent ? ', current step' : isCompleted ? ', completed' : ''}`}
+                  className={`intake-step flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${isCurrent
                     ? 'border-[#0f2942] bg-[#0f2942] text-white'
                     : isCompleted
                       ? 'border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100'
