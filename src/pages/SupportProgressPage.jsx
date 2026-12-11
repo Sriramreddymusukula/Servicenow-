@@ -160,7 +160,7 @@ export function SupportProgressPage() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               {caseItem.id} — Support Request Checklist
             </p>
-            <ul className="journey-rail space-y-1.5 text-xs">
+            <ol className="journey-rail space-y-1.5 text-xs" aria-label={`${caseItem.id} support request progress`}>
               <li className="flex items-center gap-2 font-medium text-emerald-800">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                 <span>Concern Submitted</span>
@@ -205,7 +205,7 @@ export function SupportProgressPage() {
                     : 'Follow-up'}
                 </span>
               </li>
-            </ul>
+            </ol>
           </div>
         </div>
       </section>

@@ -172,11 +172,14 @@ export function CaseDashboardPage() {
           </Link>
         </div>
       ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-12">
+        <div className="case-workspace mt-6 grid gap-6 lg:grid-cols-12">
           {/* Case Selector Sidebar */}
           {studentCases.length > 1 && (
-            <aside className="space-y-3 lg:col-span-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <aside
+              className="case-selector order-2 space-y-3 lg:order-1 lg:col-span-4"
+              aria-labelledby="case-selector-label"
+            >
+              <h2 id="case-selector-label" className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Your Cases ({studentCases.length})
               </h2>
               <div className="space-y-2.5">
@@ -187,6 +190,7 @@ export function CaseDashboardPage() {
                       key={c.id}
                       type="button"
                       onClick={() => handleSelectCase(c.id)}
+                      aria-pressed={isActive}
                       className={`w-full rounded-2xl border p-4 text-left transition-all ${
                         isActive
                           ? 'border-[#0f2942] bg-white shadow-sm ring-2 ring-[#0f2942]/10'
@@ -218,8 +222,8 @@ export function CaseDashboardPage() {
             <div
               className={
                 studentCases.length > 1
-                  ? 'lg:col-span-8 space-y-6'
-                  : 'lg:col-span-12 space-y-6'
+                  ? 'order-1 space-y-6 lg:order-2 lg:col-span-8'
+                  : 'order-1 space-y-6 lg:order-2 lg:col-span-12'
               }
             >
               {/* Crisis Support Banner if triggered */}
