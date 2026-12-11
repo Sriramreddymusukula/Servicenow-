@@ -19,9 +19,9 @@ export function WelcomePage() {
   const activeCases = studentCases.filter((c) => c.overallStatus !== 'Resolved');
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
+    <div className="page-shell welcome-page mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
       {/* Hero Greeting Card */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f2942] via-[#163a5f] to-[#0d9488] p-8 text-white shadow-lg sm:p-11">
+      <section className="welcome-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f2942] via-[#163a5f] to-[#0d9488] p-8 text-white shadow-lg sm:p-11">
         <div className="relative z-10 max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-teal-100 backdrop-blur">
             <ShieldCheck className="h-3.5 w-3.5 text-teal-300" />

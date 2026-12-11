@@ -35,11 +35,11 @@ export function SignInPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+    <div className="page-shell signin-page mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
       <div className="grid items-start gap-8 lg:grid-cols-12">
         {/* Left: Overview & 3-Step Workflow */}
         <div className="space-y-6 lg:col-span-7">
-          <div className="rounded-3xl bg-gradient-to-br from-[#0f2942] via-[#163a5f] to-[#0d9488] p-7 text-white shadow-lg sm:p-9">
+          <div className="signin-hero rounded-3xl bg-gradient-to-br from-[#0f2942] via-[#163a5f] to-[#0d9488] p-7 text-white shadow-lg sm:p-9">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
               <ShieldCheck className="h-3.5 w-3.5 text-teal-300" />
               Unified University Student Support
@@ -58,7 +58,7 @@ export function SignInPage() {
 
           {/* 3-Step Clarity Cards */}
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="signin-step rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#0f2942]">
                 <Layers className="h-4 w-4" />
               </div>
@@ -71,7 +71,7 @@ export function SignInPage() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="signin-step rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
                 <UserCheck className="h-4 w-4" />
               </div>
@@ -84,7 +84,7 @@ export function SignInPage() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="signin-step rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                 <Clock className="h-4 w-4" />
               </div>
@@ -101,7 +101,7 @@ export function SignInPage() {
 
         {/* Right: Student Sign-In Form */}
         <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="signin-form rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="flex items-center gap-2 text-teal-700">
               <Sparkles className="h-4 w-4" />
               <span className="text-xs font-semibold uppercase tracking-wider">

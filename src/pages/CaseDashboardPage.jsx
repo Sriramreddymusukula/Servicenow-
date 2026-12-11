@@ -114,7 +114,7 @@ export function CaseDashboardPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="page-shell case-page mx-auto max-w-6xl px-4 py-8 sm:px-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -241,7 +241,7 @@ export function CaseDashboardPage() {
               )}
 
               {/* Summary Header Card */}
-              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="case-detail rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
                   <div>
                     <div className="flex flex-wrap items-center gap-2.5">

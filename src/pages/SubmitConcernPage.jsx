@@ -178,7 +178,7 @@ export function SubmitConcernPage() {
 
   if (submitting) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <div className="page-shell submit-page mx-auto max-w-4xl px-4 py-10 sm:px-6">
         <p className="mb-4 text-sm font-semibold text-[#0f2942]">
           Analyzing priority, assigning specialists & connecting{' '}
           {effectiveCategories.length}{' '}
@@ -196,7 +196,7 @@ export function SubmitConcernPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div className="page-shell submit-page mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/welcome"
@@ -223,7 +223,7 @@ export function SubmitConcernPage() {
         </div>
       </div>
 
-      <div className="mt-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="submit-form mt-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="border-b border-slate-100 pb-5">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
             <Sparkles className="h-3.5 w-3.5" />
@@ -302,7 +302,7 @@ export function SubmitConcernPage() {
                   return (
                     <div
                       key={group.id}
-                      className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4"
+                      className="category-group rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4"
                     >
                       <div className="mb-3">
                         <h2 className="font-display text-sm font-semibold text-slate-900">
@@ -320,7 +320,7 @@ export function SubmitConcernPage() {
                               type="button"
                               onClick={() => toggleCategory(cat.id)}
                               aria-pressed={isSelected}
-                              className={`relative flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-teal-600 ${isSelected
+                              className={`category-option relative flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-teal-600 ${isSelected
                                 ? 'border-teal-600 bg-white shadow-xs ring-2 ring-teal-500/20'
                                 : 'border-slate-200 bg-white hover:border-slate-300'
                                 }`}

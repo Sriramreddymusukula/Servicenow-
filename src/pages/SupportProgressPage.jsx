@@ -27,7 +27,7 @@ export function SupportProgressPage() {
 
   if (!caseItem) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-12 text-center sm:px-6">
+      <div className="page-shell progress-page mx-auto max-w-3xl px-4 py-12 text-center sm:px-6">
         <div className="rounded-3xl border border-slate-200 bg-white p-10 shadow-xs">
           <ShieldAlert className="mx-auto h-10 w-10 text-slate-400" />
           <h1 className="mt-3 font-display text-xl font-bold text-slate-900">
@@ -57,7 +57,7 @@ export function SupportProgressPage() {
     followUps.length > 0 && followUps.every((f) => f.status === 'Completed');
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div className="page-shell progress-page mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <Link
         to={`/dashboard?case=${caseItem.id}`}
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#0f2942]"
@@ -67,7 +67,7 @@ export function SupportProgressPage() {
       </Link>
 
       {/* Progress Overview Card */}
-      <section className="mt-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+      <section className="progress-overview mt-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -160,7 +160,7 @@ export function SupportProgressPage() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               {caseItem.id} — Support Request Checklist
             </p>
-            <ul className="space-y-1.5 text-xs">
+            <ul className="journey-rail space-y-1.5 text-xs">
               <li className="flex items-center gap-2 font-medium text-emerald-800">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                 <span>Concern Submitted</span>
