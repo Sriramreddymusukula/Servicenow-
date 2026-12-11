@@ -404,9 +404,9 @@ export function StaffPortalPage() {
   }, [teamItems]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className="page-shell staff-page mx-auto max-w-7xl px-4 py-8 sm:px-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="staff-heading flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
             Joined-Up Department Workspace (1 of 12 Teams)

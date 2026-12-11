@@ -45,9 +45,9 @@ export function AdminDashboardPage() {
   const inspectedCase = cases.find((c) => c.id === inspectCaseId) || null;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className="page-shell admin-page mx-auto max-w-7xl px-4 py-8 sm:px-6">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-5">
+      <div className="admin-heading border-b border-slate-200 pb-5">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2942]/10 px-3 py-1 text-xs font-semibold text-[#0f2942]">
           University Operations & Bottleneck Intelligence • {metrics.totalDepartments} Departments
         </span>
@@ -61,7 +61,7 @@ export function AdminDashboardPage() {
       </div>
 
       {/* Wait-Time & Impact Counter (Innovation #6) */}
-      <section className="mt-6 rounded-3xl bg-gradient-to-r from-[#0f2942] via-[#163a5f] to-[#0d9488] p-6 text-white shadow-sm">
+      <section className="impact-banner mt-6 rounded-3xl bg-gradient-to-r from-[#0f2942] via-[#163a5f] to-[#0d9488] p-6 text-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-teal-200">
