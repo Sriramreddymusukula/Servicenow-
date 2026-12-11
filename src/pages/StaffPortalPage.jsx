@@ -490,7 +490,7 @@ export function StaffPortalPage() {
                   </p>
                 )}
 
-                <div className="mt-2.5 flex items-center gap-2">
+                <div className="staff-referral-actions mt-2.5 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -541,8 +541,8 @@ export function StaffPortalPage() {
       )}
 
       {/* My Day Toggle + Status Filters */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      <div className="staff-filter-bar mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="staff-status-filters flex flex-wrap gap-2" role="group" aria-label="Filter tasks by status">
           {['All', ...STATUS_OPTIONS].map((status) => {
             const active = statusFilter === status;
             return (
@@ -550,6 +550,7 @@ export function StaffPortalPage() {
                 key={status}
                 type="button"
                 onClick={() => setStatusFilter(status)}
+                aria-pressed={active}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? 'border-[#0f2942] bg-[#0f2942] text-white'
@@ -569,10 +570,11 @@ export function StaffPortalPage() {
           })}
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+        <div className="staff-view-toggle inline-flex rounded-xl border border-slate-200 bg-white p-1" role="group" aria-label="Choose case list view">
           <button
             type="button"
             onClick={() => setViewMode('all')}
+            aria-pressed={viewMode === 'all'}
             className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
               viewMode === 'all'
                 ? 'bg-[#0f2942] text-white'
@@ -587,6 +589,7 @@ export function StaffPortalPage() {
               setViewMode('myday');
               setStatusFilter('All');
             }}
+            aria-pressed={viewMode === 'myday'}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
               viewMode === 'myday'
                 ? 'bg-teal-600 text-white'
@@ -615,7 +618,12 @@ export function StaffPortalPage() {
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           {/* Task List */}
-          <div className="space-y-3 lg:col-span-5">
+          <div
+            className="staff-task-queue space-y-3 lg:col-span-5"
+            role="region"
+            aria-label={`Task queue for ${activeRole}`}
+            tabIndex={0}
+          >
             {filteredItems.map(({ caseItem, task }) => {
               const isSelected = activeEntry?.caseItem.id === caseItem.id;
               const priority = caseItem.priority || caseItem.urgency;
@@ -625,6 +633,7 @@ export function StaffPortalPage() {
                   key={task.id}
                   type="button"
                   onClick={() => handleSelectCase(caseItem.id)}
+                  aria-pressed={isSelected}
                   className={`w-full rounded-2xl border p-4 text-left transition-all ${
                     isHigh ? 'border-l-4 border-l-rose-500' : ''
                   } ${
@@ -633,8 +642,8 @@ export function StaffPortalPage() {
                       : 'border-slate-200 bg-white/85 hover:border-slate-300 hover:bg-white'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className="font-mono text-sm font-bold text-[#0f2942]">
                         {caseItem.id}
                       </span>
@@ -1288,7 +1297,7 @@ export function StaffPortalPage() {
                         </ul>
                       )}
                       <form onSubmit={handleAddActionItem} className="mt-3 space-y-2">
-                        <div className="grid gap-2 sm:grid-cols-12">
+                        <div className="grid gap-2 md:grid-cols-12">
                           <input
                             type="text"
                             value={newActionTitle}
@@ -1297,13 +1306,13 @@ export function StaffPortalPage() {
                               if (actionItemError) setActionItemError('');
                             }}
                             placeholder="Add shared action item..."
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-6"
+                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs md:col-span-6"
                           />
                           <select
                             aria-label="Action item team"
                             value={newActionTeam}
                             onChange={(e) => setNewActionTeam(e.target.value)}
-                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-4"
+                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs md:col-span-4"
                           >
                             {activeEntry.caseItem.tasks.map((t) => (
                               <option key={t.id} value={t.team}>
@@ -1313,7 +1322,7 @@ export function StaffPortalPage() {
                           </select>
                           <button
                             type="submit"
-                            className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 sm:col-span-2"
+                            className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 md:col-span-2"
                           >
                             Add
                           </button>
@@ -1342,12 +1351,12 @@ export function StaffPortalPage() {
                           Refer the student to another department under the same Case ID
                           (the receiving team can Accept or Reject with a reason).
                         </p>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-12">
+                        <div className="mt-3 grid gap-2 md:grid-cols-12">
                           <select
                             aria-label="Select department to refer"
                             value={referralDept}
                             onChange={(e) => setReferralDept(e.target.value)}
-                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 sm:col-span-5"
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 md:col-span-5"
                           >
                             {availableReferralDepartments.map((dept) => (
                               <option key={dept.id} value={dept.team}>
@@ -1360,11 +1369,11 @@ export function StaffPortalPage() {
                             value={referralReason}
                             onChange={(e) => setReferralReason(e.target.value)}
                             placeholder="Referral reason..."
-                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 sm:col-span-4"
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 md:col-span-4"
                           />
                           <button
                             type="submit"
-                            className="rounded-xl bg-[#0f2942] px-3 py-2 text-xs font-semibold text-white hover:bg-[#163a5f] sm:col-span-3"
+                            className="rounded-xl bg-[#0f2942] px-3 py-2 text-xs font-semibold text-white hover:bg-[#163a5f] md:col-span-3"
                           >
                             Send Warm Referral
                           </button>
@@ -1542,7 +1551,7 @@ export function StaffPortalPage() {
                       )}
 
                       <form onSubmit={handleScheduleFollowUp} className="space-y-2">
-                        <div className="grid gap-2 sm:grid-cols-12">
+                        <div className="grid gap-2 md:grid-cols-12">
                           <input
                             type="date"
                             aria-label="Follow-up date"
@@ -1551,13 +1560,13 @@ export function StaffPortalPage() {
                               setFollowUpDate(e.target.value);
                               if (followUpError) setFollowUpError('');
                             }}
-                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-3"
+                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs md:col-span-3"
                           />
                           <select
                             aria-label="Follow-up department"
                             value={followUpDept}
                             onChange={(e) => setFollowUpDept(e.target.value)}
-                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:col-span-4"
+                            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs md:col-span-4"
                           >
                             {activeEntry.caseItem.tasks.map((t) => (
                               <option key={t.id} value={t.team}>
@@ -1573,11 +1582,11 @@ export function StaffPortalPage() {
                               if (followUpError) setFollowUpError('');
                             }}
                             placeholder="Follow-up goal..."
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:col-span-3"
+                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs md:col-span-3"
                           />
                           <button
                             type="submit"
-                            className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 sm:col-span-2"
+                            className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 md:col-span-2"
                           >
                             Schedule
                           </button>
