@@ -198,6 +198,8 @@ export function Navbar() {
             <button
               type="button"
               onClick={handleToggleNotifs}
+              aria-expanded={notifOpen}
+              aria-controls="notification-menu"
               className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               aria-label="Notifications"
             >
@@ -209,8 +211,11 @@ export function Navbar() {
               )}
             </button>
 
-            {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+            <div
+              id="notification-menu"
+              hidden={!notifOpen}
+              className="notification-menu absolute right-0 mt-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl"
+            >
                 <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     {activeRole === 'Student'
@@ -264,8 +269,7 @@ export function Navbar() {
                     ))}
                   </ul>
                 )}
-              </div>
-            )}
+            </div>
           </div>
 
           {/* Current User Badge / Sign In */}
@@ -329,6 +333,8 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation-menu"
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 xl:hidden"
             aria-label="Toggle menu"
           >
@@ -338,8 +344,11 @@ export function Navbar() {
       </div>
 
       {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 xl:hidden">
+      <div
+        id="mobile-navigation-menu"
+        hidden={!mobileMenuOpen}
+        className="border-t border-slate-200 bg-white px-4 py-4 xl:hidden"
+      >
           <div className="space-y-3">
             <div>
               <label
@@ -426,8 +435,7 @@ export function Navbar() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+      </div>
     </header>
   );
 }
